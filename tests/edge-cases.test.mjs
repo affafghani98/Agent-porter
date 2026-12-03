@@ -149,3 +149,14 @@ test("A TODO in a source instruction fails like upstream's build", () => {
   assert.equal(result.ok, false);
   assert.ok(result.report.errors.some((entry) => /TODO/.test(entry.message)));
 });
+
+test("ADK files the root never reaches are reported, never dropped silently", () => {
+  const result = Porter.convert([
+    file("root_agent.yaml", "name: main\ninstruction: hi\n"),
+    file("stray_agent.yaml", "name: stray\ninstruction: never called\n"),
+    file("broken.yaml", "name: [unclosed\n"),
+  ]);
+  assert.equal(result.ok, true, "a stray file does not block the conversion");
+  const unused = result.report.warnings.filter((entry) => entry.code === "adk-unused-file").map((entry) => entry.source);
+  assert.deepEqual(unused.sort(), ["broken.yaml", "stray_agent.yaml"]);
+});

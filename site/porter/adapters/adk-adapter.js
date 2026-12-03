@@ -89,6 +89,7 @@ export class AdkAdapter extends SourceAdapter {
     this.network.frontAgent = front;
     this.finishPlaceholders();
     this.markLoopExits();
+    this.reportUnused();
     this.network.sampleQueries.push("What can you help me with?");
     return this.network;
   }
@@ -394,6 +395,27 @@ export class AdkAdapter extends SourceAdapter {
     }
     if (this.network.inputs.length) {
       this.report.info("inputs", `The agents expect these values in the request: ${this.network.inputs.join(", ")}.`);
+    }
+  }
+
+  /** Name every YAML file the root agent never reached, so nothing is left out silently. */
+  reportUnused() {
+    for (const file of this.files.withExtension("yaml", "yml")) {
+      if (this.loaded.has(file.path) || !file.content.trim()) {
+        continue;
+      }
+      const value = SourceAdapter.quietYaml(file);
+      if (value === undefined) {
+        this.report.warning("adk-unused-file", `${file.path} has a YAML syntax error, so it was left out.`, {
+          source: file.path,
+          fix: "Fix the file and reference it from another agent, or remove it.",
+        });
+      } else if (isObject(value) && value.name) {
+        this.report.warning("adk-unused-file", `${file.path} is an agent config that no agent references, so it was left out.`, {
+          source: file.path,
+          fix: "Reference it under sub_agents or as an AgentTool, or remove it.",
+        });
+      }
     }
   }
 
