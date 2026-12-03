@@ -74,3 +74,12 @@ test("bridge: another site can convert and check without the page", async () => 
   const checked = bridge.check_network.execute({ network: JSON.stringify(converted.network_json) });
   assert.equal(checked.ok, true);
 });
+
+test("page: every id in the HTML is unique, so each control is found by its own id", async () => {
+  for (const name of ["index.html", "preview/index.html"]) {
+    const html = await readFile(fileURLToPath(new URL(name, SITE)), "utf8");
+    const ids = [...html.matchAll(/\sid="([^"]+)"/g)].map((match) => match[1]);
+    const repeated = ids.filter((id, i) => ids.indexOf(id) !== i);
+    assert.deepEqual(repeated, [], `${name} repeats ids`);
+  }
+});

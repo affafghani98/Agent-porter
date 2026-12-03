@@ -10,6 +10,7 @@ import { Tips, Toast, el, save } from "./ui/dom.js";
 class PorterView {
   static LEVELS = ["error", "warning", "info"];
   static GUIDE_SEEN = "porter.guide.seen";
+  static SESSION = "porter.session";
 
   constructor(page) {
     this.page = page;
@@ -35,15 +36,56 @@ class PorterView {
     this.wireTools();
     this.wirePreview();
     document.addEventListener("keydown", (event) => {
-      if ((event.ctrlKey || event.metaKey) && event.key === "Enter" && !this.$("convert").disabled) {
+      if ((event.ctrlKey || event.metaKey) && event.key === "Enter" && !this.$("convert-button").disabled) {
         event.preventDefault();
         this.convert();
       }
     });
     new Tips();
     Tips.describe();
-    this.page.onChange(() => this.render());
+    this.restoreSession();
+    this.page.onChange(() => {
+      this.render();
+      this.saveSession();
+    });
     this.render();
+  }
+
+  /** Keep the files and options for this tab, so a refresh does not lose them. */
+  saveSession() {
+    try {
+      sessionStorage.setItem(PorterView.SESSION, JSON.stringify({
+        files: this.page.files.map((file) => ({ path: file.path, content: file.content })),
+        options: this.page.options,
+        converted: Boolean(this.page.result),
+      }));
+    } catch {
+      // Too large for storage, or storage is blocked: a refresh starts empty.
+    }
+  }
+
+  restoreSession() {
+    let saved;
+    try {
+      saved = JSON.parse(sessionStorage.getItem(PorterView.SESSION) || "null");
+    } catch {
+      return;
+    }
+    if (!saved || !Array.isArray(saved.files) || !saved.files.length) {
+      return;
+    }
+    if (saved.options && this.page.setOptions(saved.options).ok) {
+      this.$("opt-name").value = this.page.options.networkName || "";
+      this.$("opt-process").value = this.page.options.process || "";
+      this.$("opt-map").value = Object.entries(this.page.options.toolMap || {}).map(([tool, url]) => `${tool}=${url}`).join("\n");
+    }
+    if (this.page.setFiles(saved.files).ok) {
+      this.page.previousFiles = [];
+      this.openFiles = new Set([this.page.files[0]?.path]);
+      if (saved.converted) {
+        this.page.convert();
+      }
+    }
   }
 
   wireGuide() {
@@ -221,7 +263,7 @@ class PorterView {
   }
 
   wireResult() {
-    this.$("convert").addEventListener("click", () => this.convert());
+    this.$("convert-button").addEventListener("click", () => this.convert());
     this.$("download-zip").addEventListener("click", () => this.busy(this.$("download-zip"), () => this.downloadZip()));
     this.$("download-file").addEventListener("click", () => {
       if (this.output.text !== undefined) {
@@ -242,7 +284,7 @@ class PorterView {
     if (!this.applyOptions()) {
       return;
     }
-    await this.busy(this.$("convert"), async () => {
+    await this.busy(this.$("convert-button"), async () => {
       // Let the spinner paint before the (synchronous) conversion runs.
       await new Promise((done) => requestAnimationFrame(() => setTimeout(done, 0)));
       return this.page.convert();
@@ -357,9 +399,9 @@ class PorterView {
     this.$("opt-model").value = state.options.model;
     this.$("file-undo").hidden = !state.canUndo;
     const hasFiles = state.files.length > 0;
-    this.$("files-area").hidden = !hasFiles;
+    this.$("files-area").hidden = !hasFiles && !state.canUndo;
     this.$("file-count").textContent = hasFiles ? `(${state.files.length})` : "";
-    this.$("convert").disabled = !hasFiles;
+    this.$("convert-button").disabled = !hasFiles;
     this.$("convert-hint").textContent = hasFiles ? "Converts in your browser in a moment." : "Add files or pick an example first.";
     for (const button of this.$("examples").querySelectorAll(".example")) {
       button.classList.toggle("selected", button.dataset.example === this.selectedExample);
@@ -383,6 +425,10 @@ class PorterView {
 
   renderFiles() {
     const list = this.$("file-list");
+    if (!this.page.files.length) {
+      list.replaceChildren(el("p", { className: "muted small", text: "No files. Press Undo to bring them back." }));
+      return;
+    }
     list.replaceChildren(...this.page.files.map((file, index) => {
       const box = el("details", { className: "file" });
       box.open = this.openFiles.has(file.path);

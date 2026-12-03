@@ -87,7 +87,6 @@ export class PorterPage {
       }
       return { path: `${example.folder.split("/").pop()}/${path}`, content: await response.text() };
     }));
-    this.options.format = example.format;
     return this.setFiles(files);
   }
 

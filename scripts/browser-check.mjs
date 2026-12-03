@@ -158,7 +158,7 @@ class BrowserCheck {
     await this.screenshot(cdp, "screenshot-start.png");
 
     this.expect(await cdp.eval("document.querySelectorAll('#examples .example').length") === 3, "three example cards are shown");
-    this.expect(await cdp.eval("document.querySelector('#convert').disabled"), "Convert is disabled until there are files");
+    this.expect(await cdp.eval("document.querySelector('#convert-button').disabled"), "Convert is disabled until there are files");
     this.expect(await cdp.eval("document.querySelector('#files-area').hidden"), "the empty file list is hidden");
     this.expect(await cdp.eval("document.querySelectorAll('#opt-format option').length") === 4, "formats are listed");
     this.expect(await cdp.eval("!document.querySelector('#guide').hidden"), "a first visit shows the guide");
@@ -201,14 +201,15 @@ class BrowserCheck {
         // The keyboard shortcut converts too.
         await cdp.eval("document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', ctrlKey: true, bubbles: true }))");
       } else {
-        await cdp.eval("document.querySelector('#convert').click()");
+        await cdp.eval("document.querySelector('#convert-button').click()");
       }
       await this.waitFor(() => cdp.eval(`document.querySelector('#result-status').textContent.includes('${folder}')`), `${id} result`);
       const resultStatus = await cdp.eval("document.querySelector('#result-status').textContent");
       this.expect(resultStatus.startsWith("Converted"), `${id}: ${resultStatus}`);
       this.expect(await cdp.eval("document.querySelector('#result-banner').classList.contains('ok')"), `${id}: green success banner`);
-      await this.waitFor(() => cdp.eval("!document.querySelector('#convert').hasAttribute('aria-busy')"), "the spinner to stop");
-      this.expect(await cdp.eval("!document.querySelector('#convert').disabled"), `${id}: Convert is usable again after converting`);
+      await this.waitFor(() => cdp.eval("!document.querySelector('#convert-button').hasAttribute('aria-busy')"), "the spinner to stop");
+      this.expect(await cdp.eval("!document.querySelector('#convert-button').disabled"), `${id}: Convert is usable again after converting`);
+      this.expect(await cdp.eval("getComputedStyle(document.querySelector('#convert-button')).cursor === 'pointer'"), `${id}: Convert shows the hand cursor`);
       this.expect(await cdp.eval("document.querySelectorAll('#stats .stat').length") === 5, `${id}: five stat cards`);
       this.expect(/^\d+%$/.test(await cdp.eval("document.querySelector('#stats .stat b').textContent")), `${id}: the portability score is shown`);
       this.expect(await cdp.eval("document.querySelectorAll('#agent-map .score').length === document.querySelectorAll('#agent-map .agent-node').length"), `${id}: every agent shows its score`);
@@ -246,7 +247,7 @@ class BrowserCheck {
     await this.screenshot(cdp, "screenshot-export.png");
 
     await cdp.eval("const t = document.querySelector('#file-list textarea'); t.value = 'name: [broken'; t.dispatchEvent(new Event('change'))");
-    await cdp.eval("document.querySelector('#convert').click()");
+    await cdp.eval("document.querySelector('#convert-button').click()");
     await this.waitFor(() => cdp.eval("document.querySelector('#report li.error') !== null"), "an error for broken input");
     this.expect(await cdp.eval("document.querySelector('#result-banner').classList.contains('error')"), "broken input shows a red banner and the error");
 
@@ -254,7 +255,8 @@ class BrowserCheck {
     this.expect(await cdp.eval("!document.querySelector('#file-list textarea').value.startsWith('name: [broken')"), "undo restores the files");
 
     await cdp.eval("document.querySelector('#file-clear').click()");
-    this.expect(await cdp.eval("document.querySelector('#files-area').hidden && document.querySelector('#convert').disabled"), "Clear all empties the list and disables Convert");
+    this.expect(await cdp.eval("!document.querySelector('#file-list .file') && document.querySelector('#convert-button').disabled"), "Clear all empties the list and disables Convert");
+    this.expect(await cdp.eval("document.querySelector('#file-undo').offsetParent !== null"), "after Clear all, the Undo button is visible");
     this.expect(await cdp.eval("!document.querySelector('#toast').hidden"), "a toast confirms the action");
     await cdp.eval("document.querySelector('#file-undo').click()");
     this.expect(await cdp.eval("document.querySelectorAll('#file-list .file').length") === 3, "Undo brings the cleared files back");
@@ -269,11 +271,23 @@ class BrowserCheck {
     const check = await cdp.eval("document.querySelector('#check-result').textContent");
     this.expect(/Valid\. Front agent porter_assistant/.test(check), `checking Porter's own URL: ${check.slice(0, 90)}`);
 
+    // Opening Options must not convert, and a refresh keeps the files and the result.
+    const statusBefore = await cdp.eval("document.querySelector('#result-status').textContent");
+    await cdp.eval("document.querySelector('#options > summary').click()");
+    this.expect(await cdp.eval("document.querySelector('#result-status').textContent") === statusBefore, "opening Options does not convert");
+    await cdp.eval("document.querySelector('#options').open = false");
+    await cdp.eval("document.querySelector('[data-example=\"crewai-research-crew\"]').click()");
+    await this.waitFor(() => cdp.eval("document.querySelector('#file-list input')?.value.startsWith('research_crew/')"), "the example before a refresh");
+    await cdp.eval("document.querySelector('#convert-button').click()");
+    await this.waitFor(() => cdp.eval("document.querySelector('#result-status').textContent.includes('research_crew')"), "the result before a refresh");
+    await cdp.send("Page.reload");
+    await this.waitFor(() => cdp.eval("document.querySelectorAll('#examples .example').length > 0"), "the page after a refresh");
+    this.expect(await cdp.eval("document.querySelectorAll('#file-list .file').length === 2 && document.querySelector('#result-status').textContent.includes('research_crew')"), "a refresh keeps the files and the result");
     await this.screenshot(cdp, "screenshot-final.png");
     await cdp.send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: "dark" }] });
     await cdp.eval("document.querySelector('[data-example=\"crewai-research-crew\"]').click()");
     await this.waitFor(() => cdp.eval("document.querySelector('#file-list input')?.value.startsWith('research_crew/')"), "the example in dark mode");
-    await cdp.eval("document.querySelector('#convert').click()");
+    await cdp.eval("document.querySelector('#convert-button').click()");
     await this.waitFor(() => cdp.eval("document.querySelector('#result-status').textContent.includes('research_crew')"), "the dark mode result");
     await this.screenshot(cdp, "screenshot-dark.png");
     // The chat's agent card has a white background from the runtime: its text must stay dark.

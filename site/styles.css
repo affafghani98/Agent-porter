@@ -402,3 +402,10 @@ a.button { text-decoration: none; }
 }
 .assistant-points { margin: 0 0 10px; padding-left: 20px; color: var(--muted); }
 .assistant-points li { margin: 2px 0; }
+
+/* Dark theme: solid buttons with white text, so an active button never looks disabled. */
+@media (prefers-color-scheme: dark) {
+  .primary { background: #3b5bdb; color: #ffffff; }
+  .primary:hover:not(:disabled) { background: #4c6ef5; }
+  .steps span { background: #3b5bdb; color: #ffffff; }
+}
