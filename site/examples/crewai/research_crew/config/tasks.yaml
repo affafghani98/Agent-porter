@@ -1,0 +1,17 @@
+research_task:
+  description: >
+    Research {topic}. Collect the ten most useful facts, each with its source.
+  expected_output: >
+    A list of ten facts about {topic}, each with a source link.
+  agent: researcher
+
+briefing_task:
+  description: >
+    Write a one-page briefing about {topic} from the research notes.
+  expected_output: >
+    A briefing with a summary, three sections and the source links.
+  agent: writer
+  context:
+    - research_task
+  markdown: true
+  output_file: briefing.md

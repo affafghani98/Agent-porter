@@ -1,0 +1,16 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/google/adk-python/refs/heads/main/src/google/adk/agents/config_schemas/AgentConfig.json
+name: trip_planner
+model: gemini-flash-latest
+description: Plans short city trips and checks whether they fit a budget.
+instruction: |
+  You help travellers plan short city trips.
+  For a day-by-day plan, hand the request to itinerary_pipeline.
+  For questions about cost, ask budget_helper.
+  Use google_search for opening hours and events.
+sub_agents:
+  - config_path: itinerary_pipeline.yaml
+tools:
+  - name: google_search
+  - name: AgentTool
+    args:
+      agent: budget_helper.yaml

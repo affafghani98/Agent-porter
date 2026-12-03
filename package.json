@@ -1,0 +1,25 @@
+{
+  "name": "agent-porter",
+  "version": "0.1.0",
+  "description": "Port Google ADK and CrewAI agents to the Open Agentic Web and back: a scored conversion, a live preview, a ready-to-host agentic site, and export to ADK or CrewAI.",
+  "type": "module",
+  "license": "Apache-2.0",
+  "private": true,
+  "engines": {
+    "node": ">=22"
+  },
+  "bin": {
+    "agent-porter": "bin/agent-porter.mjs"
+  },
+  "scripts": {
+    "vendor": "node scripts/vendor.mjs",
+    "build:network": "node ../agentic-web/skills/agentify-website/scripts/build_network.mjs site/agent_porter.hocon --manifest site/agent-manifest.json",
+    "check:network": "node ../agentic-web/skills/agentify-website/scripts/build_network.mjs site/agent_porter.hocon --manifest site/agent-manifest.json --check",
+    "serve": "node ../agentic-web/skills/agentify-website/scripts/serve_site.mjs site --port 8090",
+    "test": "node --test \"tests/*.test.mjs\"",
+    "test:browser": "node scripts/browser-check.mjs"
+  },
+  "devDependencies": {
+    "yaml": "2.9.1"
+  }
+}

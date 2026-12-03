@@ -1,0 +1,9 @@
+agent_class: LlmAgent
+name: reviewer
+model: gemini-flash-latest
+description: Reviews an itinerary draft for pace and gaps.
+instruction: |
+  Review this itinerary draft: {draft}
+  Fix days that are too packed, add a lunch break each day, and return the final itinerary.
+after_model_callbacks:
+  - name: trip_tools.callbacks.log_review

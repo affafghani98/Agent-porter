@@ -1,0 +1,25 @@
+// A support crew: triage a customer message, then draft a reply.
+{
+  "name": "support_crew",
+  "agents": ["triager", "reply_writer"],
+  "process": "sequential",
+  "inputs": {
+    "product": "a smart thermostat"
+  },
+  "tasks": [
+    {
+      "name": "triage",
+      "description": "Read the customer's message about {product}. Say what the problem is, how urgent it is, and what is missing.",
+      "expected_output": "Problem, urgency (low, medium or high) and missing details.",
+      "agent": "triager"
+    },
+    {
+      "name": "draft_reply",
+      "description": "Write a reply to the customer about {product} using the triage.",
+      "expected_output": "A short, friendly reply that asks for any missing details.",
+      "agent": "reply_writer",
+      "context": ["triage"], // waits for the triage
+      "human_input": true,
+    },
+  ],
+}

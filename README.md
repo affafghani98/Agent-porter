@@ -1,0 +1,115 @@
+# Agent Porter
+
+**Bring the agents you already built with Google ADK or CrewAI to the Open Agentic Web, try them live, and take them back out whenever you want.**
+
+Agent Porter converts agent projects from other frameworks into an
+[Open Agentic Web](https://github.com/cognizant-ai-labs/agentic-web) agent network
+(`agent-manifest.json` + `<name>.network.json`, MVP spec 0.3) and a ready-to-host agentic
+website that runs in any visitor's browser on their own model key.
+
+The spec lists "framework converters" as an open community opportunity (section 7):
+*"Skills and tools that translate Google ADK and other framework graphs into the portable
+HOCON profile."* Porter is one, and it is an open agentic website itself.
+
+## What it does
+
+| Source | Files | Becomes |
+| --- | --- | --- |
+| Google ADK Agent Config | `root_agent.yaml` + sub-agent YAML files | One network; `sub_agents` and `AgentTool` become agent calls |
+| CrewAI (classic) | `config/agents.yaml` + `config/tasks.yaml` | Crew agents + a coordinator that runs the tasks |
+| CrewAI (JSONC) | `crew.jsonc` + `agents/<name>.jsonc` | Same as above, with the crew's `inputs` as sample queries |
+
+- **Workflows become coordinators.** ADK `SequentialAgent`, `ParallelAgent`, `LoopAgent` and
+  CrewAI's sequential and hierarchical processes have no Neuro SAN equivalent, so each
+  becomes a coordinator agent whose instructions spell out the same order, with a step
+  budget sized for it.
+- **Inputs and state survive.** CrewAI `{topic}` inputs and ADK `{state}` placeholders become
+  `[topic]` values the coordinator collects and passes on; ADK `output_key` answers are
+  passed between steps by name.
+- **Nothing is dropped silently.** Python tools, callbacks, schema classes, built-in Gemini
+  tools and output files each get a report line that says what changed and how to fix it.
+  Host a Python tool as an MCP server and map it: `--map search=https://you/mcp`.
+- **Checked with the runtime's own code.** Every output passes the browser runtime's
+  `validateNetwork` (imported, not re-implemented) and the text rules of upstream's
+  `build_network.mjs --check`. The generated network is byte-identical to what upstream's
+  build produces from Porter's HOCON.
+- **Portability score.** Every agent gets a score: its instructions, the agents it calls and
+  its tool servers, against the parts that had to be left out. The report lists each loss with
+  its fix.
+- **Try it live.** Chat with the converted agents on Porter's page before downloading anything.
+  A small service worker serves the converted network's JSON files to a preview page that boots
+  the same runtime a hosted site uses. Nothing is uploaded.
+- **Export back, no lock-in.** Any network (yours, or another site's by URL) exports to a Google
+  ADK Agent Config project (`root_agent.yaml` + `AgentTool` files) or a CrewAI project
+  (`agents.yaml`, `tasks.yaml`, `crew.py`). Round trips are tested both ways.
+- **Download a whole site.** One click gives a zip with the page, the unchanged runtime,
+  the public agent files, discovery files, a `_headers` file with the CORS and sandbox
+  headers, and a README with the report.
+
+## Use it
+
+**On the website:** load an example or upload your files, press Convert, check the score and
+the report, press Try it live, then download the site.
+
+**Ask the assistant:** "Load the CrewAI research crew example and convert it", "What did
+not carry over and how do I fix it?"
+
+**From another agent site:** call `https://<porter host>/agent_porter`. Its bridge shares
+four reads with every site: `list_formats`, `convert_agent_config`, `export_network` and
+`check_network`.
+
+**From the command line** (Node 22+):
+
+```shell
+node bin/agent-porter.mjs formats
+node bin/agent-porter.mjs convert path/to/my_crew --out out/my_crew --bundle
+node bin/agent-porter.mjs convert path/to/adk_agent --map google_search=https://search.example.com/mcp --json
+node bin/agent-porter.mjs check out/my_crew/my_crew.network.json
+node bin/agent-porter.mjs export out/my_crew/my_crew.network.json --to adk --out out/my_crew_adk
+```
+
+`--out` must be a new or empty folder, so Porter never overwrites your files; add
+`--force` to write into a folder that already has files.
+
+## Security
+
+Porter reads files from strangers (on its page, and through its bridge for any site), so:
+the page writes text only and runs under a strict Content-Security-Policy (also in every
+generated site, since visitors' model keys are stored per origin); YAML alias bombs, deep
+nesting and slow-regex inputs are refused; only the visitor, not the assistant, can map
+tools to MCP servers, so text hidden in a config cannot redirect a converted agent's tool
+calls. The live preview's worker serves only JSON files from its own folder, and exported
+`crew.py` files hold only identifiers Porter makes. See `tests/security.test.mjs` and
+`npm run test:browser`.
+
+## Develop
+
+Needs a clone of https://github.com/cognizant-ai-labs/agentic-web next to this folder
+(`../agentic-web`) for the runtime and upstream's build tools.
+
+```shell
+npm install && npm run vendor   # copy the runtime and the yaml parser into site/
+npm run build:network           # build Porter's own network and bridge files
+npm run check:network
+npm test
+npm run serve                   # http://localhost:8090
+```
+
+Layout: `site/` is the static site (`site/porter/` is the converter core, shared by the page,
+the CLI and the bridge; `site/ui/` and `site/preview/` are the page's parts), `bin/` the CLI,
+`tests/` the Node tests and `scripts/browser-check.mjs` the real-browser check.
+
+## Limits
+
+- A model now decides each workflow step, so a coordinator follows the source order
+  only as well as the visitor's model does. The report says where this applies.
+- Python code (tools, callbacks, custom agent classes, `code:` sub-agents) cannot run in
+  a browser. Porter reports it; it does not translate Python.
+- ADK Agent Config is the only declarative ADK format. Agents written in Python, and
+  LangGraph, AutoGen or OpenAI Agents SDK code, are not supported yet.
+- Converted sites register no site actions; they are agent networks other sites can call.
+
+## License
+
+Apache-2.0. `site/runtime/` is the agentify-website runtime from
+cognizant-ai-labs/agentic-web (Apache-2.0); `site/vendor/yaml/` is the yaml package (ISC).

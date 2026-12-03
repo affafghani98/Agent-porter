@@ -1,0 +1,6 @@
+agent_class: SequentialAgent
+name: itinerary_pipeline
+description: Drafts a day-by-day itinerary, then reviews it.
+sub_agents:
+  - config_path: draft_writer.yaml
+  - config_path: reviewer.yaml

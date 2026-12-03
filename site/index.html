@@ -1,0 +1,355 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; worker-src 'self' blob:; connect-src 'self' https: http://localhost:* http://127.0.0.1:*; frame-src 'self' https: http://localhost:* http://127.0.0.1:*; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'self'">
+    <meta name="color-scheme" content="light dark">
+    <title>Agent Porter: bring your ADK and CrewAI agents to the open agentic web</title>
+    <meta name="description" content="Convert Google ADK and CrewAI agent configs into an Open Agentic Web agent network and a ready-to-host agentic website, try them live, and export them back. All in your browser.">
+    <link rel="icon" href="favicon.svg" type="image/svg+xml">
+    <link rel="stylesheet" href="vendor/agentify/assistant.css">
+    <link rel="stylesheet" href="styles.css">
+    <script type="module" src="view.js"></script>
+    <script type="module" src="site.js"></script>
+  </head>
+  <body>
+    <a class="skip-link" href="#convert">Skip to the converter</a>
+
+    <header class="topbar">
+      <div class="topbar-inner">
+        <a class="brand" href="#top" aria-label="Agent Porter, back to top">
+          <img src="favicon.svg" alt="" width="28" height="28">
+          <span>Agent Porter</span>
+        </a>
+        <nav aria-label="Sections">
+          <a href="#convert">Convert</a>
+          <a href="#tools">Check or export</a>
+          <a href="#assistant">Assistant</a>
+          <a href="#how">How it works</a>
+        </nav>
+        <button type="button" id="open-guide" class="secondary small-button" data-tip="A 30-second tour of the page">New here?</button>
+      </div>
+    </header>
+
+    <div id="top" class="hero">
+      <p class="eyebrow">Open Agentic Web · MVP spec 0.3</p>
+      <h1>Your ADK and CrewAI agents,<br>running on the open web.</h1>
+      <p class="lead">Drop in the config files of agents you built with <strong>Google ADK</strong> or <strong>CrewAI</strong>.
+        Get a website where anyone can use them in their browser, and that other agents can call. Changed your mind? Export them back.</p>
+      <ol class="steps" aria-label="Four steps">
+        <li><span>1</span> Add your project</li>
+        <li><span>2</span> Convert</li>
+        <li><span>3</span> Try it live</li>
+        <li><span>4</span> Download and host</li>
+      </ol>
+      <p class="trust">
+        <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 2 4 5v6c0 5 3.4 9.4 8 11 4.6-1.6 8-6 8-11V5l-8-3Z"/></svg>
+        Runs entirely in your browser. Your files are never uploaded.
+      </p>
+    </div>
+
+    <main>
+      <section id="guide" class="panel guide" aria-labelledby="guide-heading" hidden>
+        <div class="panel-head">
+          <h2 id="guide-heading">How it works, in 4 steps</h2>
+          <button type="button" id="guide-close" class="ghost" aria-label="Close the guide">Close</button>
+        </div>
+        <p class="guide-intro">Turns your ADK or CrewAI agents into a website anyone can chat with, using their own AI key.</p>
+        <ol class="guide-steps">
+          <li>
+            <b>Add your project</b>
+            <span>Drop a folder, or pick an example.</span>
+          </li>
+          <li>
+            <b>Convert and read the result</b>
+            <span>See the score and what to fix.</span>
+          </li>
+          <li>
+            <b>Try it live</b>
+            <span>Chat with your agents here.</span>
+          </li>
+          <li>
+            <b>Download and host</b>
+            <span>Upload the zip to any free host.</span>
+          </li>
+        </ol>
+        <div class="guide-actions">
+          <button type="button" id="guide-example" class="primary">Show me with an example</button>
+          <a class="button secondary" href="#faq">Common questions</a>
+        </div>
+      </section>
+
+      <section id="convert" class="panel" aria-labelledby="convert-heading">
+        <div class="panel-head">
+          <h2 id="convert-heading"><span class="step-no">1</span> Add your agent project</h2>
+          <p id="detected" class="badge muted" aria-live="polite">No files yet</p>
+        </div>
+
+        <div id="dropzone" class="dropzone" tabindex="0" role="button" aria-describedby="dropzone-help">
+          <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 16V4m0 0-4 4m4-4 4 4M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg>
+          <p class="drop-title">Drop your project folder or config files here</p>
+          <p id="dropzone-help" class="drop-help">Google ADK: <code>root_agent.yaml</code> and its sub-agent files. CrewAI: <code>agents.yaml</code> + <code>tasks.yaml</code>, or <code>crew.jsonc</code>.
+            Folders like node_modules and .git are skipped.</p>
+          <div class="drop-actions">
+            <label class="button secondary" for="file-upload" data-tip="Pick one or more .yaml, .yml, .json or .jsonc files">Choose files</label>
+            <label class="button secondary" for="folder-upload" data-tip="Pick your whole project folder; only config files are read">Choose a folder</label>
+          </div>
+          <input type="file" id="file-upload" class="visually-hidden" multiple accept=".yaml,.yml,.json,.jsonc">
+          <input type="file" id="folder-upload" class="visually-hidden" webkitdirectory>
+        </div>
+
+        <div class="examples-head">
+          <h3>No project at hand? Start from an example</h3>
+          <p class="muted small">Each card loads a small, real project. Nothing is converted until you press Convert.</p>
+        </div>
+        <div id="examples" class="examples"></div>
+
+        <div id="files-area" class="files-area" hidden>
+          <div class="files-toolbar">
+            <h3 id="files-heading">Files <span id="file-count" class="count"></span>
+              <button type="button" class="help" data-tip="Click a file to open and edit it. You can rename a file by editing its path." aria-label="About the file list">i</button>
+            </h3>
+            <div class="toolbar-actions">
+              <button type="button" id="file-add" class="ghost" data-tip="Add an empty file to paste a config into">+ Add a file</button>
+              <button type="button" id="file-undo" class="ghost" data-tip="Bring back the files from before your last change" hidden>Undo</button>
+              <button type="button" id="file-clear" class="ghost danger" data-tip="Remove every file. Undo brings them back.">Clear all</button>
+            </div>
+          </div>
+          <div id="file-list" class="file-list" aria-labelledby="files-heading"></div>
+        </div>
+
+        <details id="options" class="options">
+          <summary>Options <span class="muted">optional: the defaults work for most projects</span></summary>
+          <div class="grid">
+            <label>Source format
+              <select id="opt-format" aria-describedby="opt-format-hint"><option value="auto">Detect from the files</option></select>
+              <span id="opt-format-hint" class="field-hint">Leave on "Detect" unless Porter guesses wrong.</span>
+            </label>
+            <label>Network name
+              <input id="opt-name" placeholder="Taken from the project" autocomplete="off" aria-describedby="opt-name-hint">
+              <span id="opt-name-hint" class="field-hint">The name in your site's address, such as my_crew.</span>
+            </label>
+            <label>Default model
+              <input id="opt-model" autocomplete="off" aria-describedby="opt-model-hint">
+              <span id="opt-model-hint" class="field-hint">The AI model visitors use unless they pick another.</span>
+            </label>
+            <label>CrewAI process
+              <select id="opt-process" aria-describedby="opt-process-hint">
+                <option value="">From the project</option>
+                <option value="sequential">Sequential</option>
+                <option value="hierarchical">Hierarchical</option>
+              </select>
+              <span id="opt-process-hint" class="field-hint">Sequential runs tasks in order; hierarchical lets a manager choose.</span>
+            </label>
+          </div>
+          <label class="block">Connect Python tools to MCP servers <span class="muted">(one per line, tool=url)</span>
+            <textarea id="opt-map" rows="3" spellcheck="false" placeholder="search=https://tools.example.com/mcp"></textarea>
+          </label>
+          <p class="hint">A Python tool cannot run in a browser. If you host it as an MCP server (a small web service for AI tools), write its name and address here and the converted agent will call it.</p>
+        </details>
+
+        <div class="convert-bar">
+          <button type="button" id="convert" class="primary large" disabled>
+            <span class="label">Convert</span>
+          </button>
+          <span class="kbd-hint"><kbd>Ctrl</kbd> + <kbd>Enter</kbd></span>
+          <p id="convert-hint" class="muted">Add files or pick an example first.</p>
+        </div>
+      </section>
+
+      <section id="result-card" class="panel" aria-labelledby="result-heading" hidden>
+        <div class="panel-head">
+          <h2 id="result-heading"><span class="step-no">2</span> Result</h2>
+        </div>
+        <div id="result-banner" class="banner" role="status" tabindex="-1">
+          <p id="result-status"></p>
+        </div>
+        <div id="stats" class="stats"></div>
+
+        <div class="result-grid">
+          <div class="result-col">
+            <h3>Agents
+              <button type="button" class="help" data-tip="Who calls whom. The top one is the front agent: the one visitors talk to. The % is how much of each agent came across." aria-label="About the agents">i</button>
+            </h3>
+            <ul id="agent-map" class="agent-map"></ul>
+          </div>
+          <div class="result-col">
+            <h3>Report
+              <button type="button" class="help" data-tip="Everything Porter changed or could not bring across. Nothing is dropped without a line here." aria-label="About the report">i</button>
+            </h3>
+            <p class="legend"><span class="dot error"></span>Error: stops the download <span class="dot warning"></span>Warning: check or fix it <span class="dot info"></span>Info: a change Porter made for you</p>
+            <div id="report-filters" class="chips" role="group" aria-label="Show report entries"></div>
+            <ul id="report" class="report"></ul>
+          </div>
+        </div>
+
+        <div class="output">
+          <div class="output-head">
+            <h3>Files
+              <button type="button" class="help" data-tip="The files your website needs. Click a tab to look inside; you do not need to edit them." aria-label="About the files">i</button>
+            </h3>
+            <div class="toolbar-actions">
+              <button type="button" id="copy-file" class="ghost" data-tip="Copy this file's text">Copy</button>
+              <button type="button" id="download-file" class="ghost" data-tip="Save just this file">Download file</button>
+            </div>
+          </div>
+          <div class="tabs" role="tablist" id="output-tabs" aria-label="Output files"></div>
+          <p id="output-about" class="file-about"></p>
+          <pre id="output-view" class="code" tabindex="0" role="tabpanel" aria-labelledby="output-tabs"></pre>
+        </div>
+
+        <div class="next">
+          <div>
+            <h3><span class="step-no">3</span> Try it, then host it</h3>
+            <ol class="next-steps">
+              <li><b>Try it live</b> to chat with your converted agents here. It uses the AI key from the assistant's settings.</li>
+              <li>Download the site, unzip it and upload the folder to any free static host with HTTPS (Netlify, Cloudflare Pages, GitHub Pages).</li>
+              <li>Open a pull request that adds your site to the <a href="https://github.com/cognizant-ai-labs/agentic-web/blob/main/docs/agentic_websites.md" rel="noopener noreferrer" target="_blank">list of agentic websites</a>.</li>
+            </ol>
+          </div>
+          <div class="next-actions">
+            <button type="button" id="preview-open" class="secondary large" data-tip="Chat with the converted agents before you download">
+              <span class="label">Try it live</span>
+            </button>
+            <button type="button" id="download-zip" class="primary large" data-tip="A .zip with your whole website, ready to upload">
+              <span class="label">Download ready-to-host site</span>
+            </button>
+            <button type="button" id="export-last" class="ghost" data-tip="Turn this network back into a Google ADK or CrewAI project">Export back to a framework</button>
+          </div>
+        </div>
+      </section>
+
+      <section id="tools" class="panel" aria-labelledby="tools-heading">
+        <div class="panel-head">
+          <h2 id="tools-heading">Check or export any network</h2>
+        </div>
+        <p>Paste an agent network (its address, its JSON or its HOCON) to <b>check</b> it against the browser runtime's own rules,
+          or <b>export</b> it to a Google ADK or CrewAI project so it can run outside the browser too. No lock-in.</p>
+        <label class="block" for="check-input">Network address, JSON or HOCON
+          <span class="muted">(leave empty to export your last conversion)</span>
+        </label>
+        <textarea id="check-input" rows="3" spellcheck="false" placeholder="https://example.com/my_network"></textarea>
+        <div class="tool-actions">
+          <button type="button" id="check-run" class="secondary" data-tip="Find mistakes that would stop the network from running"><span class="label">Check</span></button>
+          <button type="button" id="export-adk" class="secondary" data-tip="Make a root_agent.yaml project you can run with adk web"><span class="label">Export to Google ADK</span></button>
+          <button type="button" id="export-crewai" class="secondary" data-tip="Make an agents.yaml + tasks.yaml + crew.py project"><span class="label">Export to CrewAI</span></button>
+        </div>
+        <ul id="check-result" class="report" aria-live="polite"></ul>
+
+        <div id="export-area" class="export-area" hidden>
+          <div class="output-head">
+            <h3 id="export-heading">Exported project</h3>
+            <div class="toolbar-actions">
+              <button type="button" id="export-copy" class="ghost" data-tip="Copy this file's text">Copy</button>
+              <button type="button" id="export-zip" class="primary" data-tip="Save the whole project as a .zip"><span class="label">Download project</span></button>
+            </div>
+          </div>
+          <ul id="export-report" class="report"></ul>
+          <div class="tabs" role="tablist" id="export-tabs" aria-label="Exported files"></div>
+          <p id="export-about" class="file-about"></p>
+          <pre id="export-view" class="code" tabindex="0" role="tabpanel" aria-labelledby="export-tabs"></pre>
+        </div>
+      </section>
+
+      <section id="assistant" class="assistant panel" aria-labelledby="assistant-heading">
+        <div class="panel-head">
+          <h2 id="assistant-heading">Ask Agent Porter</h2>
+        </div>
+        <ul class="assistant-points">
+          <li>Ask what a report line means, or to convert or export for you.</li>
+          <li>Needs an AI key: add one under <b>AI model settings</b> below. Google AI Studio and Groq give free keys.</li>
+          <li>Your messages go to the provider you choose. The same key powers <b>Try it live</b>.</li>
+        </ul>
+        <p id="assistant-status" role="status">Connecting the assistant… If this message stays, the assistant could not load. You can still use the page directly.</p>
+        <div id="agent-app">
+          <div data-ns-slot="header"></div>
+          <div class="assistant-panels">
+            <div data-ns-slot="chat"></div>
+            <div data-ns-slot="agents"></div>
+          </div>
+          <div data-ns-slot="settings"></div>
+        </div>
+      </section>
+
+      <section id="how" class="panel" aria-labelledby="how-heading">
+        <div class="panel-head">
+          <h2 id="how-heading">How it works</h2>
+        </div>
+        <div class="how-grid">
+          <article>
+            <h3>Same agents, new home</h3>
+            <p>Each agent keeps its role, goal and instructions. Sub-agents and tools that call other agents become calls inside one network.</p>
+          </article>
+          <article>
+            <h3>Workflows become coordinators</h3>
+            <p>Sequential, parallel and loop workflows, and CrewAI processes, become a coordinator agent that runs the same steps in order.</p>
+          </article>
+          <article>
+            <h3>A score, not a guess</h3>
+            <p>Every agent gets a portability score, and every part that did not come across gets a report line with the fix.</p>
+          </article>
+          <article>
+            <h3>Two-way, no lock-in</h3>
+            <p>Any network, yours or another site's, exports back to a Google ADK or CrewAI project.</p>
+          </article>
+        </div>
+
+        <h3 id="faq" class="faq-heading">Common questions</h3>
+        <details class="faq">
+          <summary>What happens to my Sequential, Parallel or Loop workflow?</summary>
+          <p>The browser runtime has no workflow engine, so Porter adds a coordinator agent whose instructions list the same steps in the same order, and passes each step's answer to the next. A model now runs the steps, so try it live on the model you plan to use.</p>
+        </details>
+        <details class="faq">
+          <summary>My agent uses a Python tool. Will it still work?</summary>
+          <p>Not as is: Python cannot run in a browser, and the report names every such tool. Host the tool as an MCP server, then add <code>tool=https://your-server/mcp</code> under Options and convert again. The agent calls it after the visitor approves the server.</p>
+        </details>
+        <details class="faq">
+          <summary>What does the portability score count?</summary>
+          <p>For each agent: its instructions, every agent it calls and every tool server it uses, against the parts that had to be left out (Python tools, callbacks, schemas). 100% means nothing was lost.</p>
+        </details>
+        <details class="faq">
+          <summary>Which agent do visitors talk to?</summary>
+          <p>The front agent, shown first in the agent map: your ADK root agent, or the coordinator Porter makes for a crew. It hands work to the others.</p>
+        </details>
+        <details class="faq">
+          <summary>Can I edit the network after converting?</summary>
+          <p>Yes. Edit the <code>.hocon</code> file (JSON with comments), then rebuild the <code>.network.json</code> with the agentic-web build script, or change your source files and convert again.</p>
+        </details>
+        <details class="faq">
+          <summary>Who pays for the AI calls?</summary>
+          <p>Each visitor of the converted site uses their own key, chosen in the chat's settings. The site owner pays nothing.</p>
+        </details>
+        <details class="faq">
+          <summary>Is the live preview the real thing?</summary>
+          <p>Yes. It runs the same runtime and the same files you download, served from inside this page. Nothing is uploaded.</p>
+        </details>
+        <details class="faq">
+          <summary>Can I use it from the command line?</summary>
+          <p>Yes: <code>node bin/agent-porter.mjs convert &lt;folder&gt; --out &lt;new folder&gt; --bundle</code>, and <code>export &lt;network.json&gt; --to adk</code> to go back.</p>
+        </details>
+        <details class="faq">
+          <summary>How do other agent sites call Porter?</summary>
+          <p>They add Porter's network URL, <code id="network-url">agent_porter</code>, to an agent's tools. Porter shares four reads with every site: list formats, convert, export and check.</p>
+        </details>
+      </section>
+    </main>
+
+    <dialog id="preview-dialog" class="preview-dialog" aria-labelledby="preview-heading">
+      <div class="preview-head">
+        <div>
+          <h2 id="preview-heading">Live preview</h2>
+          <p id="preview-note" class="muted small">Your converted agents, running in this browser. Add an AI key in the settings below the chat if it asks for one.</p>
+        </div>
+        <button type="button" id="preview-close" class="secondary">Close</button>
+      </div>
+      <iframe id="preview-frame" title="Live preview of the converted agent website"></iframe>
+    </dialog>
+
+    <footer>
+      <p>Agent Porter · open source (Apache-2.0) · built on the Open Agentic Web MVP spec.</p>
+    </footer>
+
+    <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+  </body>
+</html>

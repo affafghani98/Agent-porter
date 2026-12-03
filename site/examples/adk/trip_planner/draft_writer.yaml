@@ -1,0 +1,8 @@
+agent_class: LlmAgent
+name: draft_writer
+model: gemini-flash-latest
+description: Writes a first itinerary draft.
+instruction: |
+  Write a day-by-day itinerary for the city and number of days in the request.
+  Keep each day to three activities, with a realistic travel time between them.
+output_key: draft

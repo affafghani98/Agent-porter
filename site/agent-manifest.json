@@ -1,0 +1,89 @@
+{
+  "brand": "Agent Porter Assistant",
+  "networks": [
+    {
+      "name": "agent_porter",
+      "front_man": "porter_assistant",
+      "hocon": "./agent_porter.network.json",
+      "description": "Converts Google ADK and CrewAI agent configs into an Open Agentic Web network and a ready-to-host agentic site, scores what carried over, exports networks back to ADK or CrewAI, and checks any network.",
+      "tags": [
+        "agentified-website",
+        "infrastructure",
+        "converter"
+      ],
+      "sample_queries": [
+        "Load the CrewAI research crew example and convert it.",
+        "What did not carry over in the last conversion, and how do I fix it?",
+        "Which formats can you convert?",
+        "Export the last conversion as a Google ADK project.",
+        "Can you host my converted site for me?"
+      ]
+    }
+  ],
+  "llm_router": {
+    "base_url": "https://api.otari.ai/api/v1",
+    "mock": false,
+    "byok_router": "https://api.otari.ai/api/v1"
+  },
+  "allowed_peers": [],
+  "peer_policy": {
+    "mode": "closed",
+    "deny_origins": [],
+    "note": "Local agents and page-local actions only."
+  },
+  "agent_mcp": {
+    "protocol": "nsdeploy-agent-mcp/v1",
+    "network": "agent_porter",
+    "front_man": "porter_assistant",
+    "available": false,
+    "reason": "This is a static bundle; a public MCP facade requires an application host."
+  },
+  "theme": {
+    "primary": "#1f5f8b"
+  },
+  "linking": {
+    "protocol": "nsdeploy-link/v1",
+    "exports": [
+      {
+        "network": "agent_porter",
+        "front_man": "porter_assistant",
+        "aliases": [
+          "agent_porter",
+          "porter_assistant"
+        ],
+        "url": "agent_porter"
+      }
+    ],
+    "imports": [],
+    "link_updates": {
+      "mode": "browser-local"
+    }
+  },
+  "deployment": {
+    "mode": "static",
+    "self_contained_runtime": true,
+    "browser_mock": false,
+    "direct_byok": true,
+    "direct_mcp_requires_cors": true,
+    "public_mcp_facade": false
+  },
+  "actions": {
+    "version": 1,
+    "module": "./site-actions.js",
+    "bridge": "./bridge/action-bridge.html",
+    "agentTools": [
+      "get_porter_state",
+      "load_example",
+      "set_input_files",
+      "undo_input_files",
+      "set_options",
+      "convert_files",
+      "get_output_file",
+      "check_network",
+      "export_network",
+      "get_exported_file",
+      "list_formats",
+      "convert_agent_config"
+    ]
+  }
+}

@@ -1,0 +1,76 @@
+// Porter's own agentic site: the page operations the buttons and the assistant share,
+// the registered actions and the bridge other agent sites call.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import { fileURLToPath } from "node:url";
+import { PorterPage } from "../site/app.js";
+import { registerActions as registerSiteActions } from "../site/site-actions.js";
+import { registerActions as registerBridgeActions } from "../site/bridge/bridge-actions.js";
+import { SITE, exampleFiles } from "./helpers.mjs";
+
+/** Collect action definitions the way the runtime's registry receives them. */
+function collect(register) {
+  const definitions = {};
+  register({ register: (definition) => { definitions[definition.name] = definition; } });
+  return definitions;
+}
+
+test("page: set files, convert, read an output, undo", async () => {
+  const page = new PorterPage();
+  const before = page.version;
+  assert.equal(page.setFiles(await exampleFiles("crewai-research-crew")).ok, true);
+  const summary = page.convert();
+  assert.equal(summary.ok, true);
+  assert.ok(page.version > before);
+  const output = page.outputFile("research_crew.network.json");
+  assert.equal(output.ok, true);
+  assert.equal(JSON.parse(output.text).tools[0].name, "research_crew_coordinator");
+  assert.equal(page.setFiles([{ path: "x.yaml", content: "a: 1" }]).canUndo, true);
+  assert.equal(page.undoFiles().ok, true);
+  assert.equal(page.files.length, 2);
+  assert.equal(page.result, null, "changing files clears the old result");
+});
+
+test("page: refusals change nothing", () => {
+  const page = new PorterPage();
+  const version = page.version;
+  assert.equal(page.setFiles([{ path: "a.yaml", content: "" }, { path: "./a.yaml", content: "" }]).ok, false);
+  assert.equal(page.setOptions({ toolMap: { t: "http://example.com/mcp" } }).ok, false);
+  assert.equal(page.convert().ok, false);
+  assert.equal(page.outputFile("agent-manifest.json").ok, false);
+  assert.equal(page.version, version);
+});
+
+test("actions: every agentTools name is registered by the page or the bridge", async () => {
+  const manifest = JSON.parse(await readFile(fileURLToPath(new URL("agent-manifest.json", SITE)), "utf8"));
+  const site = collect(registerSiteActions);
+  const bridge = collect(registerBridgeActions);
+  const names = new Set([...Object.keys(site), ...Object.keys(bridge)]);
+  assert.deepEqual([...names].sort(), [...manifest.actions.agentTools].sort());
+  for (const definition of Object.values(site)) {
+    assert.ok(["read", "write"].includes(definition.effect), `${definition.name} must be undoable or read-only`);
+    assert.equal(definition.availability, undefined, `${definition.name} is local-only`);
+  }
+  for (const definition of Object.values(bridge)) {
+    assert.equal(definition.effect, "read");
+    assert.deepEqual(definition.callerOrigins, ["*"]);
+  }
+});
+
+test("actions: set_options changes options the assistant may change", () => {
+  const site = collect(registerSiteActions);
+  const answer = site.set_options.execute({ networkName: "my_net", process: "hierarchical" });
+  assert.equal(answer.ok, true);
+  assert.equal(answer.options.networkName, "my_net");
+});
+
+test("bridge: another site can convert and check without the page", async () => {
+  const bridge = collect(registerBridgeActions);
+  const converted = bridge.convert_agent_config.execute({ files: await exampleFiles("adk-trip-planner") });
+  assert.equal(converted.ok, true);
+  assert.equal(converted.network_json.tools[0].name, "trip_planner");
+  assert.ok(JSON.stringify(converted).length < 64 * 1024);
+  const checked = bridge.check_network.execute({ network: JSON.stringify(converted.network_json) });
+  assert.equal(checked.ok, true);
+});

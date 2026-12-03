@@ -1,0 +1,29 @@
+body {
+  margin: 0;
+  padding: 12px;
+  color: #111827;
+  background: #ffffff;
+  font: 15px/1.5 ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+
+#preview-status {
+  margin: 0 0 10px;
+  color: #5b6575;
+  font-size: .92rem;
+}
+
+#agent-app {
+  --ns-font: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --ns-bg: #ffffff;
+  --ns-fg: #111827;
+  --ns-primary: #2453d6;
+  --ns-accent: #1a3fa8;
+  --ns-border: #e2e7ef;
+  --ns-panelbg: #ffffff;
+  --ns-msgbg: #f0f3f8;
+  --ns-muted: #5b6575;
+}
+
+@media (max-width: 760px) {
+  .assistant-panels { grid-template-columns: 1fr; }
+}
