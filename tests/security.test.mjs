@@ -67,7 +67,7 @@ test("Markup in a description is escaped in the generated page", async () => {
 });
 
 test("Porter's page writes text, never markup, and loads nothing from other origins", async () => {
-  for (const name of ["app.js", "view.js", "site.js", "site-actions.js", "ui/dom.js", "ui/drop-reader.js", "ui/live-preview.js", "ui/output-viewer.js", "preview/preview.js", "preview/sw.js"]) {
+  for (const name of ["app.js", "view.js", "site.js", "site-actions.js", "ui/dom.js", "ui/drop-reader.js", "ui/live-preview.js", "ui/output-viewer.js", "preview/preview.js", "preview/sw.js", "analytics.js"]) {
     const code = await readFile(fileURLToPath(new URL(name, SITE)), "utf8");
     assert.doesNotMatch(code, /\.innerHTML|\.outerHTML|insertAdjacentHTML|document\.write|\beval\(|new Function/, name);
   }

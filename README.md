@@ -1,5 +1,7 @@
 # Agent Porter
 
+**Live:** https://agent-porter-site.vercel.app
+
 **Bring the agents you already built with Google ADK or CrewAI to the Open Agentic Web, try them live, and take them back out whenever you want.**
 
 Agent Porter converts agent projects from other frameworks into an
@@ -91,7 +93,9 @@ Needs a clone of https://github.com/cognizant-ai-labs/agentic-web next to this f
 npm install && npm run vendor   # copy the runtime and the yaml parser into site/
 npm run build:network           # build Porter's own network and bridge files
 npm run check:network
-npm test
+npm test                        # 88 unit, edge-case and security tests
+npm run test:browser            # the real page in headless Chrome
+npm run test:chat               # both chats against a fake model server, no key needed
 npm run serve                   # http://localhost:8090
 ```
 

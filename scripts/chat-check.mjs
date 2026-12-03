@@ -1,0 +1,113 @@
+// Drives both chats (Porter's assistant and Try it live) against a fake OpenAI-compatible
+// model server, so the whole chat path is tested without a real AI key.
+// Usage: npm run test:chat
+import { spawn } from "node:child_process";
+import { createServer } from "node:http";
+import { existsSync, mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+const ROOT = fileURLToPath(new URL("../..", import.meta.url));
+const CHROME = ["C:/Program Files/Google/Chrome/Application/chrome.exe", "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe", "/usr/bin/google-chrome", "/usr/bin/chromium"].find((path) => existsSync(path));
+if (!CHROME) {
+  console.log("SKIP: no Chrome or Edge found.");
+  process.exit(0);
+}
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const requests = [];
+const sse = (res, chunks) => {
+  res.writeHead(200, { "Content-Type": "text/event-stream", "Access-Control-Allow-Origin": "*" });
+  for (const c of chunks) res.write(`data: ${JSON.stringify(c)}\n\n`);
+  res.end("data: [DONE]\n\n");
+};
+const call = (res, id, name, args) => sse(res, [
+  { choices: [{ delta: { tool_calls: [{ index: 0, id, type: "function", function: { name, arguments: JSON.stringify(args) } }] } }] },
+  { choices: [{ delta: {}, finish_reason: "tool_calls" }] },
+]);
+const say = (res, text) => sse(res, [{ choices: [{ delta: { content: text } }] }, { choices: [{ delta: {}, finish_reason: "stop" }] }]);
+const llm = createServer((req, res) => {
+  if (req.method === "OPTIONS") {
+    res.writeHead(204, { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "*", "Access-Control-Allow-Methods": "POST, GET, OPTIONS" });
+    return res.end();
+  }
+  if (req.url.endsWith("/models")) {
+    res.writeHead(200, { "Content-Type": "application/json", "Access-Control-Allow-Origin": "*" });
+    return res.end(JSON.stringify({ data: [{ id: "mock-model" }] }));
+  }
+  let body = "";
+  req.on("data", (d) => { body += d; });
+  req.on("end", () => {
+    let b; try { b = JSON.parse(body); } catch { res.writeHead(200, { "Content-Type": "application/json", "Access-Control-Allow-Origin": "*" }); return res.end("{}"); }
+    if (!Array.isArray(b.messages)) { res.writeHead(200, { "Content-Type": "application/json", "Access-Control-Allow-Origin": "*" }); return res.end("{}"); }
+    const tools = (b.tools || []).map((t) => t.function.name);
+    const lastUser = b.messages.map((m) => m.role).lastIndexOf("user");
+    const toolMsgs = b.messages.slice(lastUser).filter((m) => m.role === "tool");
+    const lastTool = toolMsgs.at(-1);
+    requests.push({ tools, toolMsgs: toolMsgs.length });
+    const load = tools.find((n) => n.endsWith("load_example"));
+    const conv = tools.find((n) => n.endsWith("convert_files"));
+    const agentTool = tools.find((n) => !/render_cruse|website_/.test(n));
+    if (load && !toolMsgs.length) return call(res, "call_load", load, { id: "crewai-research-crew" });
+    if (conv && lastTool?.tool_call_id === "call_load") return call(res, "call_convert", conv, {});
+    if (agentTool && !toolMsgs.length) return call(res, "call_agent", agentTool, { request: "Triage: my thermostat is broken." });
+    const seen = lastTool ? String(lastTool.content).slice(0, 60).replace(/\s+/g, " ") : "";
+    say(res, `MOCK-REPLY (${toolMsgs.length} tool results) ${seen}`);
+  });
+}).listen(0);
+await new Promise((r) => llm.once("listening", r));
+const llmUrl = `http://127.0.0.1:${llm.address().port}/v1`;
+
+mkdirSync(`${ROOT}/agent-porter/out`, { recursive: true });
+const sitePort = 8400 + Math.floor(Math.random() * 300);
+const site = spawn(process.execPath, [`${ROOT}/agentic-web/skills/agentify-website/scripts/serve_site.mjs`, `${ROOT}/agent-porter/site`, "--port", String(sitePort)], { stdio: "ignore" });
+const chrome = spawn(CHROME, ["--headless=new", "--remote-debugging-port=9335", `--user-data-dir=${mkdtempSync(join(tmpdir(), "chat-"))}`, "--window-size=1280,1800", "about:blank"], { stdio: "ignore" });
+let list; for (let i = 0; i < 60; i++) { try { list = await (await fetch("http://127.0.0.1:9335/json/list")).json(); if (list.length) break; } catch {} await sleep(200); }
+const ws = new WebSocket(list.find((t) => t.type === "page").webSocketDebuggerUrl); await new Promise((r) => ws.addEventListener("open", r));
+let id = 0; const pending = new Map(); const problems = [];
+ws.addEventListener("message", (e) => { const m = JSON.parse(e.data); if (m.id) { pending.get(m.id)?.(m); pending.delete(m.id); }
+  if (m.method === "Runtime.exceptionThrown") problems.push(m.params.exceptionDetails.exception?.description || m.params.exceptionDetails.text);
+  if (m.method === "Log.entryAdded" && m.params.entry.level === "error") problems.push(m.params.entry.text + " " + (m.params.entry.url || "")); });
+const send = (method, params = {}) => new Promise((r) => { const i = ++id; pending.set(i, r); ws.send(JSON.stringify({ id: i, method, params })); });
+const ev = async (expression) => (await send("Runtime.evaluate", { expression, awaitPromise: true, returnByValue: true })).result?.result?.value;
+const wait = async (expr, what, ms = 30000) => { const end = Date.now() + ms; while (Date.now() < end) { try { if (await ev(expr)) return true; } catch {} await sleep(300); } console.log("TIMEOUT:", what); return false; };
+const failures = [];
+const ok = (c, m) => {
+  console.log(`${c ? "PASS" : "FAIL"}: ${m}`);
+  if (!c) failures.push(m);
+};
+for (const d of ["Runtime", "Log", "Page"]) await send(`${d}.enable`);
+const url = `http://localhost:${sitePort}/`;
+for (let i = 0; i < 40; i++) { try { if ((await fetch(url)).ok) break; } catch {} await sleep(200); }
+await send("Page.navigate", { url }); await sleep(1500);
+const now = new Date().toISOString();
+await ev(`localStorage.setItem("nsweb-byok-profiles-v1", JSON.stringify({ version: 1, selectedId: "t", updatedAt: "${now}", profiles: [{ id: "t", name: "Mock", key: "test-key", model: "mock-model", router: "${llmUrl}", runner: false, updatedAt: "${now}" }] }))`);
+await send("Page.reload");
+await wait("document.querySelector('#assistant-status')?.textContent.startsWith('Assistant connected')", "assistant to connect with the key");
+ok(await ev("document.querySelector('#assistant-status').textContent.startsWith('Assistant connected')"), "assistant connects with a saved key");
+await ev("const i = document.querySelector('#ns-input'); i.value = 'Load the CrewAI research crew example and convert it.'; i.dispatchEvent(new Event('input', { bubbles: true })); document.querySelector('#ns-send').click()");
+await wait("[...document.querySelectorAll('#ns-msgs .ns-msg')].some((m) => m.textContent.includes('MOCK-REPLY'))", "the assistant's final reply", 45000);
+ok(await ev("[...document.querySelectorAll('#file-list .file-path')].some((i) => i.value.startsWith('research_crew/'))"), "assistant's load_example action changed the page");
+ok(await ev("document.querySelector('#result-status').textContent.includes('research_crew')"), "assistant's convert_files action converted on the page");
+const reply = await ev("[...document.querySelectorAll('#ns-msgs .ns-msg')].map((m) => m.textContent).filter((t) => t.includes('MOCK-REPLY')).pop()");
+ok(/2 tool results/.test(reply || ""), `assistant answered after both actions: ${reply?.slice(0, 120)}`);
+
+await ev("document.querySelector('[data-example=\"crewai-support-crew\"]').click()");
+await wait("document.querySelector('#file-list .file-path')?.value.startsWith('support_crew/')", "support crew files");
+await ev("document.querySelector('#convert-button').click()");
+await wait("document.querySelector('#result-status').textContent.includes('support_crew')", "support crew result");
+await ev("document.querySelector('#preview-open').click()");
+await wait("document.querySelector('#preview-frame').contentDocument?.querySelector('#preview-status')?.textContent.startsWith('Preview ready')", "the preview");
+const pstatus = await ev("document.querySelector('#preview-frame').contentDocument.querySelector('#preview-status').textContent");
+ok(/Say hello/.test(pstatus), `preview uses the same saved key: ${pstatus}`);
+await ev("(() => { const d = document.querySelector('#preview-frame').contentDocument; const box = d.querySelector('#ns-input'); box.value = 'My thermostat is broken, please help.'; d.querySelector('#ns-send').click(); })()"); await wait("[...document.querySelector('#preview-frame').contentDocument.querySelectorAll('#ns-msgs .ns-msg')].some((m) => m.textContent.includes('MOCK-REPLY'))", "the converted crew reply", 45000);
+const preply = await ev("[...document.querySelector('#preview-frame').contentDocument.querySelectorAll('#ns-msgs .ns-msg')].map((m) => m.textContent).filter((t) => t.includes('MOCK-REPLY')).pop()");
+ok(/1 tool results/.test(preply || ""), `converted coordinator called a sub-agent and answered: ${preply?.slice(0, 120)}`);
+ok(requests.some((r) => r.tools.includes("triager") || r.tools.some((n) => n.includes("triager"))), "the coordinator was offered its crew agents as tools");
+const shot = await send("Page.captureScreenshot", { format: "png" });
+writeFileSync(`${ROOT}/agent-porter/out/screenshot-chat.png`, Buffer.from(shot.result.data, "base64"));
+console.log("model requests:", requests.length, "| tools seen:", [...new Set(requests.flatMap((r) => r.tools))].join(", "));
+const errors = problems.filter((p) => !/favicon/.test(p));
+ok(errors.length === 0, `no console errors${errors.length ? `: ${errors.join("; ")}` : ""}`);
+chrome.kill(); site.kill(); llm.close();
+console.log(failures.length ? `\n${failures.length} check(s) failed.` : "\nOK: both chats work end to end.");
+process.exit(failures.length ? 1 : 0);

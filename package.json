@@ -17,7 +17,8 @@
     "check:network": "node ../agentic-web/skills/agentify-website/scripts/build_network.mjs site/agent_porter.hocon --manifest site/agent-manifest.json --check",
     "serve": "node ../agentic-web/skills/agentify-website/scripts/serve_site.mjs site --port 8090",
     "test": "node --test \"tests/*.test.mjs\"",
-    "test:browser": "node scripts/browser-check.mjs"
+    "test:browser": "node scripts/browser-check.mjs",
+    "test:chat": "node scripts/chat-check.mjs"
   },
   "devDependencies": {
     "yaml": "2.9.1"
