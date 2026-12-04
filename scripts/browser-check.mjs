@@ -167,13 +167,21 @@ class BrowserCheck {
     await cdp.eval("document.querySelector('#open-guide').click()");
     this.expect(await cdp.eval("!document.querySelector('#guide').hidden"), "New here? opens the guide again");
     await cdp.eval("document.querySelector('#guide-close').click()");
-    await cdp.eval("window.opened = []; window.open = (url) => window.opened.push(url); document.querySelector('#open-feedback').click()");
+    const keyed = await cdp.eval("import('./ui/feedback-form.js').then((m) => m.FeedbackSender.configured())");
+    if (!keyed) {
+      this.expect(await cdp.eval("document.querySelector('#open-feedback').hidden && document.querySelector('#footer-feedback').hidden"), "Feedback stays hidden until an access key is set");
+      await cdp.eval("import('./ui/feedback-form.js').then((m) => { m.FeedbackSender.ACCESS_KEY = 'test-key'; new m.FeedbackForm((id) => document.getElementById(id), { show: (t) => { window.toasted = t; } }).wire(); })");
+    }
+    await cdp.eval("window.sent = []; window.realFetch = window.fetch; window.fetch = async (url, init) => { window.sent.push({ url, body: JSON.parse(init.body) }); return new Response(JSON.stringify({ success: true }), { status: 200 }); }; document.querySelector('#open-feedback').click()");
     this.expect(await cdp.eval("document.querySelector('#feedback-dialog').open && document.activeElement.id === 'feedback-text'"), "Feedback opens its form with the text box focused");
-    await cdp.eval("document.querySelector('#feedback-kind').value = 'Bug'; document.querySelector('#feedback-text').value = 'Export & zip <b>broke</b>\\nsecond line'; document.querySelector('#feedback-send').click()");
-    const issue = await cdp.eval("window.opened[0] || ''");
-    const params = new URL(issue || "https://x/").searchParams;
-    this.expect(issue.startsWith("https://github.com/affafghani98/Agent-porter/issues/new?") && params.get("title") === "Bug: Export & zip <b>broke</b>" && params.get("body").includes("second line"), `sending feedback opens a prefilled GitHub issue: ${params.get("title")}`);
-    this.expect(await cdp.eval("!document.querySelector('#feedback-dialog').open && document.querySelector('#feedback-text').value === ''"), "the feedback form closes and clears after sending");
+    await cdp.eval("document.querySelector('#feedback-send').click()");
+    this.expect(await cdp.eval("window.sent.length === 0 && document.querySelector('#feedback-status').textContent === 'Write something first.'"), "an empty message is not sent");
+    await cdp.eval("document.querySelector('#feedback-kind').value = 'Bug'; document.querySelector('#feedback-text').value = 'Export <b>broke</b>'; document.querySelector('#feedback-email').value = 'a@b.co'; document.querySelector('#feedback-send').click()");
+    await this.waitFor(() => cdp.eval("!document.querySelector('#feedback-dialog').open"), "the feedback form to close");
+    const sent = await cdp.eval("window.sent[0]");
+    this.expect(sent?.url === "https://api.web3forms.com/submit" && sent.body.message === "Export <b>broke</b>" && sent.body.kind === "Bug" && sent.body.email === "a@b.co" && sent.body.access_key, "Send posts the message to the inbox service");
+    this.expect(await cdp.eval("document.querySelector('#feedback-text').value === '' && !document.querySelector('#toast').hidden || window.toasted?.startsWith('Thanks')"), "the form clears and says thanks after sending");
+    await cdp.eval("window.fetch = window.realFetch");
     // Tooltips hide while the page scrolls; let the guide's smooth scroll finish first.
     await BrowserCheck.sleep(1200);
     const box = await cdp.eval("(() => { const r = document.querySelector('#open-guide').getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; })()");

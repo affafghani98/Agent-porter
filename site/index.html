@@ -349,31 +349,32 @@
     </dialog>
 
     <dialog id="feedback-dialog" class="feedback-dialog" aria-labelledby="feedback-heading">
-      <form id="feedback-form" method="dialog">
+      <form id="feedback-form">
         <h2 id="feedback-heading">Send feedback</h2>
-        <ul class="assistant-points">
-          <li>Ideas, bugs, missing formats, or honest criticism are all welcome.</li>
-          <li>It opens as a public GitHub issue, so you need a free GitHub account.</li>
-          <li>Don't paste API keys or private configs.</li>
-        </ul>
-        <label for="feedback-kind">Type</label>
+        <p class="muted small">Ideas, bugs or honest criticism. I read every message and reply by email.</p>
+        <label for="feedback-kind">What is it about?</label>
         <select id="feedback-kind">
           <option value="Idea">Idea or feature request</option>
           <option value="Bug">Something broke</option>
           <option value="Critique">Criticism of the work</option>
           <option value="Other">Other</option>
         </select>
-        <label for="feedback-text">Your feedback</label>
-        <textarea id="feedback-text" rows="6" maxlength="1500" required placeholder="What would make Agent Porter better for you?"></textarea>
+        <label for="feedback-text">Your message</label>
+        <textarea id="feedback-text" rows="5" maxlength="1500" placeholder="Tell me what you liked, what broke, or what to add."></textarea>
+        <label for="feedback-email">Your email</label>
+        <input id="feedback-email" type="email" maxlength="200" autocomplete="email" placeholder="you@example.com">
+        <p class="field-hint">So I can get back to you soon.</p>
+        <input id="feedback-botcheck" type="checkbox" class="honeypot" tabindex="-1" aria-hidden="true">
+        <p id="feedback-status" class="muted small" role="status" aria-live="polite"></p>
         <div class="feedback-actions">
           <button type="button" id="feedback-cancel" class="secondary">Cancel</button>
-          <button type="submit" id="feedback-send" class="primary">Continue on GitHub</button>
+          <button type="submit" id="feedback-send" class="primary">Send</button>
         </div>
       </form>
     </dialog>
 
     <footer>
-      <p>Agent Porter · open source (Apache-2.0) · built on the Open Agentic Web MVP spec · anonymous visit counts only, no cookies · <a href="https://github.com/affafghani98/Agent-porter/issues" id="footer-feedback">Feedback</a></p>
+      <p>Agent Porter · open source (Apache-2.0) · built on the Open Agentic Web MVP spec · anonymous visit counts only, no cookies · <button type="button" id="footer-feedback" class="link-button">Feedback</button></p>
     </footer>
 
     <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>

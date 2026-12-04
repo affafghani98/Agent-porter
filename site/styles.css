@@ -122,6 +122,8 @@ main { max-width: 1120px; margin: 0 auto; padding: 8px 20px 40px; }
 .badge.warn { background: var(--warning-soft); color: var(--warning); border-color: transparent; }
 
 /* ---- Buttons and fields ------------------------------------------------ */
+[hidden] { display: none !important; }
+
 button, .button {
   font: inherit; font-weight: 600; font-size: .95rem;
   display: inline-flex; align-items: center; justify-content: center; gap: 8px;
@@ -336,7 +338,12 @@ footer { max-width: 1120px; margin: 0 auto; padding: 8px 20px 40px; color: var(-
 .feedback-dialog::backdrop { background: rgb(8 12 24 / 55%); }
 .feedback-dialog h2 { margin: 0 0 8px; font-size: 1.15rem; }
 .feedback-dialog label { display: block; margin: 10px 0 4px; font-weight: 600; }
-.feedback-dialog select, .feedback-dialog textarea { width: 100%; }
+.feedback-dialog select, .feedback-dialog textarea, .feedback-dialog input { width: 100%; }
+.feedback-dialog .honeypot { position: absolute; left: -9999px; width: 1px; height: 1px; }
+#feedback-status { min-height: 1.2em; margin: 6px 0 0; }
+.feedback-dialog .field-hint { margin: 4px 0 0; }
+.feedback-dialog > form > p.muted { margin: 0 0 4px; }
+.link-button { padding: 0; border: 0; background: none; color: var(--brand); font: inherit; text-decoration: underline; cursor: pointer; }
 .feedback-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; }
 
 @media (max-width: 640px) {

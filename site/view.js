@@ -3,6 +3,7 @@ import { App, PorterPage } from "./app.js";
 import { EXAMPLES } from "./examples/catalog.js";
 import { ConversionOptions, Porter } from "./porter/index.js";
 import { DropReader } from "./ui/drop-reader.js";
+import { FeedbackForm } from "./ui/feedback-form.js";
 import { LivePreview } from "./ui/live-preview.js";
 import { OutputViewer } from "./ui/output-viewer.js";
 import { Tips, Toast, el, save } from "./ui/dom.js";
@@ -11,7 +12,6 @@ class PorterView {
   static LEVELS = ["error", "warning", "info"];
   static GUIDE_SEEN = "porter.guide.seen";
   static SESSION = "porter.session";
-  static FEEDBACK_URL = "https://github.com/affafghani98/Agent-porter/issues/new";
 
   constructor(page) {
     this.page = page;
@@ -36,7 +36,7 @@ class PorterView {
     this.wireResult();
     this.wireTools();
     this.wirePreview();
-    this.wireFeedback();
+    new FeedbackForm(this.$, this.toast).wire();
     document.addEventListener("keydown", (event) => {
       if ((event.ctrlKey || event.metaKey) && event.key === "Enter" && !this.$("convert-button").disabled) {
         event.preventDefault();
@@ -375,36 +375,6 @@ class PorterView {
     this.exportView.show(exported.files, exported.target === "adk" ? "root_agent.yaml" : "agents.yaml", "No files: see the report above.");
     this.$("export-zip").disabled = !exported.ok;
     this.$("export-copy").disabled = !exported.ok;
-  }
-
-  wireFeedback() {
-    const dialog = this.$("feedback-dialog");
-    const text = this.$("feedback-text");
-    const open = (event) => {
-      event?.preventDefault();
-      dialog.showModal();
-      text.focus();
-    };
-    this.$("open-feedback").addEventListener("click", () => open());
-    this.$("footer-feedback").addEventListener("click", open);
-    this.$("feedback-cancel").addEventListener("click", () => dialog.close());
-    this.$("feedback-form").addEventListener("submit", (event) => {
-      event.preventDefault();
-      const message = text.value.trim();
-      if (!message) {
-        text.focus();
-        return;
-      }
-      const kind = this.$("feedback-kind").value;
-      const firstLine = message.split("\n")[0].slice(0, 60);
-      const url = new URL(PorterView.FEEDBACK_URL);
-      url.searchParams.set("title", `${kind}: ${firstLine}`);
-      url.searchParams.set("body", `${message}\n\n---\nSent from the Agent Porter feedback form.`);
-      window.open(url.href, "_blank", "noopener");
-      text.value = "";
-      dialog.close();
-      this.toast.show("Thanks! Finish posting it on the GitHub tab.");
-    });
   }
 
   wirePreview() {
