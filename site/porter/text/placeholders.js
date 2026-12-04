@@ -7,10 +7,10 @@ export const BRACKET_NOTE = "Values written in square brackets, such as [topic],
 /** Rewrite {name}, {name?} and {app:name} placeholders to [name]. */
 export function bracketPlaceholders(text) {
   const names = [];
-  // Not ${name} (shell or template syntax) and not {{name}} (escaped braces in Python
-  // format strings): those are literal text in the source, not placeholders.
+  // {{name}} counts too: ADK strips every brace around a name. ${name} is shell or
+  // template syntax, so it stays text.
   const rewritten = String(text ?? "").replace(
-    /(?<![$\{])\{\s*(?:(?:app|user|temp|artifact)[:.])?([A-Za-z_][A-Za-z0-9_]*)\??\s*\}(?!\})/g,
+    /(?<![$\{])\{\{?\s*(?:(?:app|user|temp|artifact)[:.])?([A-Za-z_][A-Za-z0-9_]*)\??\s*\}\}?(?!\})/g,
     (match, name) => {
       if (!names.includes(name)) {
         names.push(name);

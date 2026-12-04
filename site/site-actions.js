@@ -6,6 +6,7 @@ class SiteActions {
   static registerActions(actions) {
     actions.register(SiteActions.readStateAction());
     actions.register(SiteActions.loadExampleAction());
+    actions.register(SiteActions.loadGitHubAction());
     actions.register(SiteActions.setFilesAction());
     actions.register(SiteActions.undoFilesAction());
     actions.register(SiteActions.setOptionsAction());
@@ -40,6 +41,23 @@ class SiteActions {
         },
       },
       execute: (args) => App.page.loadExample(args.id),
+    };
+  }
+
+  static loadGitHubAction() {
+    return {
+      name: "load_github_folder",
+      description: "Call it only when the visitor gives a github.com link to an agent project and asks to load or convert it. Replaces the input files with the folder's config files, read from the public repository; the visitor can undo it on the page. Returns the file list, or ok false with a reason. Does not convert.",
+      effect: "write",
+      inputSchema: {
+        type: "object",
+        additionalProperties: false,
+        required: ["link"],
+        properties: {
+          link: { type: "string", maxLength: 500, description: "The github.com link the visitor gave, to a repository or a folder in it." },
+        },
+      },
+      execute: (args) => App.page.loadGitHub(args.link),
     };
   }
 

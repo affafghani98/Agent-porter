@@ -205,6 +205,21 @@ class BrowserCheck {
     await BrowserCheck.sleep(300);
     this.problems = this.problems.slice(0, before);
 
+    // GitHub loading, against a fake GitHub so the check needs no network.
+    await cdp.eval(`window.realFetch = window.fetch; window.fetch = async (url, init) => {
+      const u = String(url);
+      if (u.startsWith("https://api.github.com/")) return Response.json({ tree: [{ path: "root_agent.yaml", type: "blob", size: 90 }, { path: "tools.py", type: "blob", size: 10 }] });
+      if (u.startsWith("https://raw.githubusercontent.com/")) return new Response("name: gh_helper\\nmodel: gemini-2.5-flash\\ninstruction: Help.\\n");
+      return window.realFetch(url, init);
+    }`);
+    await cdp.eval("document.querySelector('#github-link').value = 'https://github.com/acme/agents/tree/main/gh_helper'; document.querySelector('#github-load').click()");
+    await this.waitFor(() => cdp.eval("document.querySelector('#file-list input')?.value === 'gh_helper/root_agent.yaml'"), "the GitHub folder's files");
+    this.expect(await cdp.eval("document.querySelectorAll('#file-list .file-path').length === 1 && /from acme\\/agents\\/gh_helper/.test(document.querySelector('#toast').textContent)"), "a GitHub folder link loads only its config files");
+    await cdp.eval("document.querySelector('#github-link').value = 'https://gitlab.com/acme/agents'; document.querySelector('#github-load').click()");
+    await this.waitFor(() => cdp.eval("/Only public github.com/.test(document.querySelector('#toast').textContent)"), "the GitHub error");
+    this.expect(await cdp.eval("document.querySelector('#file-list input')?.value === 'gh_helper/root_agent.yaml'"), "a bad GitHub link explains itself and keeps the files");
+    await cdp.eval("window.fetch = window.realFetch; document.querySelector('#github-link').value = ''");
+
     const examples = { "crewai-research-crew": "research_crew", "adk-trip-planner": "trip_planner", "crewai-support-crew": "support_crew" };
     for (const [id, folder] of Object.entries(examples)) {
       await cdp.eval(`document.querySelector('[data-example="${id}"]').click()`);

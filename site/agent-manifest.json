@@ -74,6 +74,7 @@
     "agentTools": [
       "get_porter_state",
       "load_example",
+      "load_github_folder",
       "set_input_files",
       "undo_input_files",
       "set_options",

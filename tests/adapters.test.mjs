@@ -124,3 +124,29 @@ test("<snake_case> markers become [snake_case], which upstream's build accepts",
   assert.match(result.networkJson.tools[0].instructions, /\[short_summary\]/);
   assert.ok(codes(result).includes("angle-placeholder"));
 });
+
+test("ADK: AgentTool in the documented form agent: {config_path} is followed", () => {
+  const result = Porter.convert([
+    { path: "p/root_agent.yaml", content: "name: boss\nmodel: gemini-2.5-flash\ninstruction: Lead.\ntools:\n  - name: AgentTool\n    args:\n      agent:\n        config_path: ./helper.yaml\n      skip_summarization: False\n" },
+    { path: "p/helper.yaml", content: "name: helper\nmodel: gemini-2.5-flash\ndescription: Helps.\ninstruction: Help.\n" },
+  ]);
+  assert.equal(result.ok, true);
+  assert.deepEqual(result.summary().agents.sort(), ["boss", "helper"]);
+  assert.equal(result.summary().portability.score, 100);
+  assert.ok(!result.report.entries.some((entry) => entry.code === "adk-agent-tool" || entry.code === "adk-unused-file"));
+});
+
+test("ADK: a graph Workflow becomes a coordinator; Python steps are reported", () => {
+  const result = Porter.convert([
+    { path: "w/root_agent.yaml", content: "agent_class: Workflow\nname: root_agent\nedges:\n  - - START\n    - .agent.prepare\n    - write.yaml\n    - judge.yaml\n    - .agent.route\n  - - .agent.route\n    - unrelated: write.yaml\n" },
+    { path: "w/write.yaml", content: "agent_class: LlmAgent\nname: write\ninstruction: |\n  Write a headline about {{topic}}. Feedback: {feedback?}\n" },
+    { path: "w/judge.yaml", content: "agent_class: LlmAgent\nname: judge\ninstruction: Grade the headline.\noutput_key: feedback\n" },
+  ]);
+  assert.equal(result.ok, true);
+  assert.deepEqual(result.summary().agents.sort(), ["judge", "root_agent", "write"]);
+  const graphCode = result.report.entries.filter((entry) => entry.code === "adk-graph-code");
+  assert.deepEqual(graphCode.map((entry) => entry.message.match(/step (\S+)/)[1]), [".agent.prepare", ".agent.route"]);
+  assert.ok(result.report.entries.some((entry) => entry.code === "adk-graph-routes"));
+  assert.ok(!result.report.entries.some((entry) => entry.code === "runtime-validation" || entry.code === "adk-unused-file"));
+  assert.deepEqual(result.manifest.porter.inputs, ["topic"]);
+});

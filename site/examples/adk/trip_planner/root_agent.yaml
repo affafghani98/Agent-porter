@@ -13,4 +13,5 @@ tools:
   - name: google_search
   - name: AgentTool
     args:
-      agent: budget_helper.yaml
+      agent:
+        config_path: budget_helper.yaml

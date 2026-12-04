@@ -109,10 +109,10 @@ test("Names: accents are kept as letters, emoji and spaces dropped", () => {
   assert.equal(result.networkName, "cafe_bot");
 });
 
-test("Placeholders: ${VAR} and {{literal}} are text, not inputs", () => {
-  const result = Porter.convert([file("root_agent.yaml", "name: q\ninstruction: \"Use ${HOME} and {{braces}} but ask for {city}.\"\n")]);
-  assert.deepEqual(result.manifest.porter.inputs, ["city"]);
-  assert.match(result.networkJson.tools[0].instructions, /\$\{HOME\} and \{\{braces\}\} but ask for \[city\]/);
+test("Placeholders: ${VAR} is text; {{name}} is a placeholder, as in ADK", () => {
+  const result = Porter.convert([file("root_agent.yaml", "name: q\ninstruction: \"Use ${HOME} and {{topic}} but ask for {city}.\"\n")]);
+  assert.deepEqual(result.manifest.porter.inputs, ["topic", "city"]);
+  assert.match(result.networkJson.tools[0].instructions, /\$\{HOME\} and \[topic\] but ask for \[city\]/);
 });
 
 test("Text that is hard to quote survives the HOCON round trip", () => {

@@ -329,6 +329,12 @@ kbd { font-size: .78rem; padding: 1px 6px; border: 1px solid var(--line); border
 
 footer { max-width: 1120px; margin: 0 auto; padding: 8px 20px 40px; color: var(--muted); font-size: .9rem; }
 
+.github-row { margin: 14px 0 4px; }
+.github-row label { display: flex; align-items: center; gap: 6px; font-weight: 600; margin-bottom: 6px; }
+.github-input { display: flex; gap: 8px; }
+.github-input input { flex: 1; min-width: 0; }
+.github-row .field-hint { margin: 6px 0 0; }
+
 /* ---- Feedback ---------------------------------------------------------- */
 .feedback-dialog {
   width: min(520px, 94vw); padding: 20px 22px;

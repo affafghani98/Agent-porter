@@ -34,7 +34,7 @@ test("ADK export: root_agent.yaml is the front agent and every AgentTool names a
   assert.deepEqual([...exported.files.keys()].sort(), ["README.md", "helper.yaml", "root_agent.yaml"]);
   const root = exported.files.get("root_agent.yaml");
   assert.match(root, /name: boss/);
-  assert.match(root, /agent: helper\.yaml/);
+  assert.match(root, /agent:\n\s+config_path: helper\.yaml/);
   assert.match(root, /streamable_http_connection_params:\n\s+url: https:\/\/tools\.example\.com\/mcp/);
   const back = Porter.convert([...exported.files].filter(([p]) => p.endsWith(".yaml")).map(([path, content]) => ({ path, content })));
   assert.deepEqual(back.networkJson.tools[0].tools, ["helper", { url: "https://tools.example.com/mcp", tools: ["search"] }], "the MCP server comes back");

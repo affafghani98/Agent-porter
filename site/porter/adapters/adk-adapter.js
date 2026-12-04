@@ -131,12 +131,50 @@ export class AdkAdapter extends SourceAdapter {
       }
     }
     for (const tool of Array.isArray(config.tools) ? config.tools : []) {
-      const agentPath = isObject(tool) && tool.name === "AgentTool" ? AdkAdapter.toolArgs(tool).agent : null;
+      const agentPath = isObject(tool) && tool.name === "AgentTool" ? AdkAdapter.agentToolPath(tool) : null;
       if (typeof agentPath === "string") {
         paths.push(agentPath);
       }
     }
-    return paths;
+    return [...paths, ...AdkAdapter.graphNodes(config).files];
+  }
+
+  /**
+   * The steps of a graph Workflow (agent_class: Workflow), in the order its edges first
+   * name them: config files, Python steps, and the files that conditional routes lead to.
+   */
+  static graphNodes(config) {
+    const nodes = { files: [], code: [], routes: [] };
+    if (!isObject(config) || AdkAdapter.kindOf(config.agent_class) !== "graph") {
+      return nodes;
+    }
+    const add = (node, route) => {
+      if (isObject(node) && typeof node.config_path === "string") {
+        add(node.config_path, route);
+      } else if (isObject(node)) {
+        Object.entries(node).forEach(([key, value]) => add(value, key));
+      } else if (typeof node === "string" && node !== "START" && node !== "END") {
+        if (/\.ya?ml$/i.test(node)) {
+          if (!nodes.files.includes(node)) nodes.files.push(node);
+          if (route) nodes.routes.push({ route, file: node });
+        } else if (!nodes.code.includes(node)) {
+          nodes.code.push(node);
+        }
+      }
+    };
+    for (const edge of Array.isArray(config.edges) ? config.edges : []) {
+      (Array.isArray(edge) ? edge : [edge]).forEach((node) => add(node, null));
+    }
+    return nodes;
+  }
+
+  /** The config file an AgentTool points at: `agent: {config_path}` as ADK documents it, or a plain path. */
+  static agentToolPath(tool) {
+    const ref = AdkAdapter.toolArgs(tool).agent;
+    if (typeof ref === "string") {
+      return ref;
+    }
+    return isObject(ref) && typeof ref.config_path === "string" ? ref.config_path : null;
   }
 
   /**
@@ -160,6 +198,7 @@ export class AdkAdapter extends SourceAdapter {
       SequentialAgent: "sequential",
       ParallelAgent: "parallel",
       LoopAgent: "loop",
+      Workflow: "graph",
     };
     return kinds[short] || "custom";
   }
@@ -236,6 +275,12 @@ export class AdkAdapter extends SourceAdapter {
         });
       }
     }
+    for (const file of AdkAdapter.graphNodes(config).files) {
+      const name = this.loadAgent(this.files.resolve(path, file), chain);
+      if (name && !names.includes(name)) {
+        names.push(name);
+      }
+    }
     return names;
   }
 
@@ -282,7 +327,7 @@ export class AdkAdapter extends SourceAdapter {
       return;
     }
     if (name === "AgentTool") {
-      const target = AdkAdapter.toolArgs(tool).agent;
+      const target = AdkAdapter.agentToolPath(tool);
       if (typeof target !== "string") {
         this.report.warning("adk-agent-tool", `An AgentTool of ${agent.name} does not name a config file and was skipped.`, { source: path, agent: agent.name });
         return;
@@ -340,7 +385,25 @@ export class AdkAdapter extends SourceAdapter {
     const steps = children.map((child) => new CoordinatorStep({ agent: child, label: this.answerLabels.get(child) }));
     const intro = agent.description ? `You are ${config.name}: ${agent.description}` : `You are ${config.name}.`;
     let calls = steps.length;
-    if (kind === "sequential") {
+    if (kind === "graph") {
+      const graph = AdkAdapter.graphNodes(config);
+      for (const node of graph.code) {
+        this.report.warning("adk-graph-code", `${config.name}: the workflow step ${node} is Python code and was left out.`, {
+          source: path,
+          agent: agent.name,
+          fix: "Describe its job in a neighbouring agent's instruction, or host it as an MCP tool and map it.",
+        });
+      }
+      if (graph.routes.length) {
+        // A route back to an earlier step makes the graph a loop: repeat until the answer fits.
+        const rounds = 3;
+        agent.instructions = CoordinatorInstructions.loop(steps, rounds, intro);
+        calls = steps.length * rounds;
+        this.report.info("adk-graph-routes", `${config.name}: its conditional routes (${graph.routes.map((r) => r.route).join(", ")}) became "repeat until the result fits", capped at ${rounds} rounds.`, { source: path, agent: agent.name });
+      } else {
+        agent.instructions = CoordinatorInstructions.sequential(steps, intro);
+      }
+    } else if (kind === "sequential") {
       agent.instructions = CoordinatorInstructions.sequential(steps, intro);
     } else if (kind === "parallel") {
       agent.instructions = CoordinatorInstructions.parallel(steps, intro);

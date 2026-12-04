@@ -7,7 +7,7 @@
 export class PortabilityScore {
   // Report codes for a part of an agent that did not come across.
   static LOST = new Set([
-    "python-tool", "adk-built-in-tool", "adk-code-agent", "adk-static-content",
+    "python-tool", "adk-built-in-tool", "adk-code-agent", "adk-graph-code", "adk-static-content",
     "adk-bad-tool", "adk-agent-tool", "adk-mcp-url",
     "adk-before-agent-callbacks", "adk-after-agent-callbacks",
     "adk-before-model-callbacks", "adk-after-model-callbacks",

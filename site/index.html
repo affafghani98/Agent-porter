@@ -101,6 +101,17 @@
           <input type="file" id="folder-upload" class="visually-hidden" webkitdirectory>
         </div>
 
+        <form id="github-form" class="github-row">
+          <label for="github-link">Or load a public GitHub folder
+            <button type="button" class="help" data-tip="Paste a link to the folder that holds the agent configs. Porter reads only its .yaml, .yml, .json and .jsonc files, straight from GitHub into your browser." aria-label="About loading from GitHub">?</button>
+          </label>
+          <div class="github-input">
+            <input id="github-link" type="url" inputmode="url" spellcheck="false" autocomplete="off" placeholder="https://github.com/owner/repo/tree/main/my_agent">
+            <button type="submit" id="github-load" class="secondary">Load</button>
+          </div>
+          <p class="field-hint">Try Google's sample: <button type="button" class="link-button" id="github-sample" data-link="https://github.com/google/adk-python/tree/main/contributing/samples/multi_agent/multi_agent_seq_config">ADK code-writing pipeline</button></p>
+        </form>
+
         <div class="examples-head">
           <h3>No project at hand? Start from an example</h3>
           <p class="muted small">Each card loads a small, real project. Nothing is converted until you press Convert.</p>

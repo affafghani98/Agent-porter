@@ -135,6 +135,21 @@ class PorterView {
     }
   }
 
+  async loadGitHub(link) {
+    if (!link.trim()) {
+      this.$("github-link").focus();
+      return { ok: false, reason: "Paste a GitHub folder link first." };
+    }
+    const result = await this.page.loadGitHub(link);
+    if (result.ok) {
+      this.selectedExample = null;
+      this.openFiles = new Set(this.page.files.slice(0, 1).map((file) => file.path));
+      this.render();
+      this.toast.show(`Loaded ${result.files.length} file${result.files.length === 1 ? "" : "s"} from ${result.source}. Press Convert next.`);
+    }
+    return result;
+  }
+
   async loadExample(example) {
     const result = await this.page.loadExample(example.id);
     if (result.ok) {
@@ -182,6 +197,14 @@ class PorterView {
         event.target.value = "";
       });
     }
+    this.$("github-form").addEventListener("submit", (event) => {
+      event.preventDefault();
+      this.busy(this.$("github-load"), () => this.loadGitHub(this.$("github-link").value));
+    });
+    this.$("github-sample").addEventListener("click", () => {
+      this.$("github-link").value = this.$("github-sample").dataset.link;
+      this.busy(this.$("github-load"), () => this.loadGitHub(this.$("github-link").value));
+    });
     this.$("file-add").addEventListener("click", () => {
       const path = this.freePath();
       this.openFiles.add(path);

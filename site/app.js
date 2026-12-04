@@ -3,6 +3,7 @@ import { EXAMPLES } from "./examples/catalog.js";
 import { ZipWriter } from "./porter/bundle/zip-writer.js";
 import { SiteBundle } from "./porter/bundle/site-bundle.js";
 import { RemoteNetwork } from "./porter/check/remote-network.js";
+import { GitHubSource } from "./porter/github-source.js";
 import { ConversionOptions, InputFile, NetworkChecker, Porter } from "./porter/index.js";
 
 /** The converter's state and operations, without any DOM. */
@@ -88,6 +89,29 @@ export class PorterPage {
       return { path: `${example.folder.split("/").pop()}/${path}`, content: await response.text() };
     }));
     return this.setFiles(files);
+  }
+
+  /** Loads the config files of a public GitHub folder, the same way as a folder upload. */
+  async loadGitHub(link, fetchFn = fetch) {
+    const startVersion = this.version;
+    let listed;
+    let files;
+    try {
+      listed = await GitHubSource.list(link, fetchFn);
+      const choice = PorterPage.chooseUploads(listed.files);
+      if (choice.reason) {
+        return { ok: false, reason: choice.reason.replace("in the upload", "in that folder").replace("Upload just", "Link just") };
+      }
+      files = await Promise.all(choice.files.map(async (file) => ({ path: file.webkitRelativePath, content: await file.text() })));
+    } catch (error) {
+      return { ok: false, reason: error.message };
+    }
+    // Files added another way while GitHub was answering win; never overwrite them.
+    if (this.version !== startVersion) {
+      return { ok: false, reason: "The files changed while GitHub was loading, so the GitHub folder was not used. Load it again if you want it." };
+    }
+    const result = this.setFiles(files);
+    return result.ok ? { ...result, source: listed.label } : result;
   }
 
   setFiles(files) {

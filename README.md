@@ -21,8 +21,10 @@ HOCON profile."* Porter is one, and it is an open agentic website itself.
 | CrewAI (classic) | `config/agents.yaml` + `config/tasks.yaml` | Crew agents + a coordinator that runs the tasks |
 | CrewAI (JSONC) | `crew.jsonc` + `agents/<name>.jsonc` | Same as above, with the crew's `inputs` as sample queries |
 
-- **Workflows become coordinators.** ADK `SequentialAgent`, `ParallelAgent`, `LoopAgent` and
-  CrewAI's sequential and hierarchical processes have no Neuro SAN equivalent, so each
+- **Load straight from GitHub.** Paste a link to a public repository folder; Porter reads
+  its config files from GitHub into the browser, with no download and no server.
+- **Workflows become coordinators.** ADK `SequentialAgent`, `ParallelAgent`, `LoopAgent`, the
+  graph `Workflow` (its routes become "repeat until it fits"), and CrewAI's sequential and hierarchical processes have no Neuro SAN equivalent, so each
   becomes a coordinator agent whose instructions spell out the same order, with a step
   budget sized for it.
 - **Inputs and state survive.** CrewAI `{topic}` inputs and ADK `{state}` placeholders become
@@ -50,7 +52,7 @@ HOCON profile."* Porter is one, and it is an open agentic website itself.
 
 ## Use it
 
-**On the website:** load an example or upload your files, press Convert, check the score and
+**On the website:** load an example, upload your files or paste a GitHub folder link, press Convert, check the score and
 the report, press Try it live, then download the site.
 
 **Ask the assistant:** "Load the CrewAI research crew example and convert it", "What did
@@ -102,6 +104,20 @@ npm run serve                   # http://localhost:8090
 Layout: `site/` is the static site (`site/porter/` is the converter core, shared by the page,
 the CLI and the bridge; `site/ui/` and `site/preview/` are the page's parts), `bin/` the CLI,
 `tests/` the Node tests and `scripts/browser-check.mjs` the real-browser check.
+
+## Tested on the official samples
+
+Every Agent Config sample in [google/adk-python](https://github.com/google/adk-python/tree/main/contributing/samples)
+and every crew in [crewAIInc/crewAI-examples](https://github.com/crewAIInc/crewAI-examples), loaded from GitHub:
+
+| Source | Projects | Converted | Average score |
+| --- | --- | --- | --- |
+| Google ADK Agent Config samples | 15 | 14 | 65% |
+| CrewAI example crews | 20 | 20 | 100% |
+| All | 35 | 34 | 86% |
+
+The one ADK sample that does not convert is a custom Python agent class. ADK scores are lower
+because many samples exist to show Python tools and callbacks, which Porter reports with a fix.
 
 ## Limits
 

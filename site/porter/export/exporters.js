@@ -45,7 +45,7 @@ export class AdkExporter extends NetworkExporter {
     const files = new Map();
     for (const agent of this.network.agents) {
       const tools = [
-        ...calls.get(agent.name).map((child) => ({ name: "AgentTool", args: { agent: fileOf(child) } })),
+        ...calls.get(agent.name).map((child) => ({ name: "AgentTool", args: { agent: { config_path: fileOf(child) } } })),
         ...agent.mcps.map((mcp) => ({
           name: "MCPToolset",
           args: {
