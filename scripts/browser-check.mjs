@@ -167,6 +167,13 @@ class BrowserCheck {
     await cdp.eval("document.querySelector('#open-guide').click()");
     this.expect(await cdp.eval("!document.querySelector('#guide').hidden"), "New here? opens the guide again");
     await cdp.eval("document.querySelector('#guide-close').click()");
+    await cdp.eval("window.opened = []; window.open = (url) => window.opened.push(url); document.querySelector('#open-feedback').click()");
+    this.expect(await cdp.eval("document.querySelector('#feedback-dialog').open && document.activeElement.id === 'feedback-text'"), "Feedback opens its form with the text box focused");
+    await cdp.eval("document.querySelector('#feedback-kind').value = 'Bug'; document.querySelector('#feedback-text').value = 'Export & zip <b>broke</b>\\nsecond line'; document.querySelector('#feedback-send').click()");
+    const issue = await cdp.eval("window.opened[0] || ''");
+    const params = new URL(issue || "https://x/").searchParams;
+    this.expect(issue.startsWith("https://github.com/affafghani98/Agent-porter/issues/new?") && params.get("title") === "Bug: Export & zip <b>broke</b>" && params.get("body").includes("second line"), `sending feedback opens a prefilled GitHub issue: ${params.get("title")}`);
+    this.expect(await cdp.eval("!document.querySelector('#feedback-dialog').open && document.querySelector('#feedback-text').value === ''"), "the feedback form closes and clears after sending");
     // Tooltips hide while the page scrolls; let the guide's smooth scroll finish first.
     await BrowserCheck.sleep(1200);
     const box = await cdp.eval("(() => { const r = document.querySelector('#open-guide').getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; })()");

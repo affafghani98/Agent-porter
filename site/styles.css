@@ -327,6 +327,18 @@ kbd { font-size: .78rem; padding: 1px 6px; border: 1px solid var(--line); border
 
 footer { max-width: 1120px; margin: 0 auto; padding: 8px 20px 40px; color: var(--muted); font-size: .9rem; }
 
+/* ---- Feedback ---------------------------------------------------------- */
+.feedback-dialog {
+  width: min(520px, 94vw); padding: 20px 22px;
+  border: 1px solid var(--line); border-radius: var(--radius);
+  background: var(--surface); color: var(--ink); box-shadow: var(--shadow);
+}
+.feedback-dialog::backdrop { background: rgb(8 12 24 / 55%); }
+.feedback-dialog h2 { margin: 0 0 8px; font-size: 1.15rem; }
+.feedback-dialog label { display: block; margin: 10px 0 4px; font-weight: 600; }
+.feedback-dialog select, .feedback-dialog textarea { width: 100%; }
+.feedback-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; }
+
 @media (max-width: 640px) {
   .topbar nav { display: none; }
   .panel { padding: 18px; }

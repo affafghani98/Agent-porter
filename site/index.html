@@ -29,6 +29,7 @@
           <a href="#assistant">Assistant</a>
           <a href="#how">How it works</a>
         </nav>
+        <button type="button" id="open-feedback" class="secondary small-button" data-tip="Ideas, bugs or criticism: tell me what to improve">Feedback</button>
         <button type="button" id="open-guide" class="secondary small-button" data-tip="A 30-second tour of the page">New here?</button>
       </div>
     </header>
@@ -347,8 +348,32 @@
       <iframe id="preview-frame" title="Live preview of the converted agent website"></iframe>
     </dialog>
 
+    <dialog id="feedback-dialog" class="feedback-dialog" aria-labelledby="feedback-heading">
+      <form id="feedback-form" method="dialog">
+        <h2 id="feedback-heading">Send feedback</h2>
+        <ul class="assistant-points">
+          <li>Ideas, bugs, missing formats, or honest criticism are all welcome.</li>
+          <li>It opens as a public GitHub issue, so you need a free GitHub account.</li>
+          <li>Don't paste API keys or private configs.</li>
+        </ul>
+        <label for="feedback-kind">Type</label>
+        <select id="feedback-kind">
+          <option value="Idea">Idea or feature request</option>
+          <option value="Bug">Something broke</option>
+          <option value="Critique">Criticism of the work</option>
+          <option value="Other">Other</option>
+        </select>
+        <label for="feedback-text">Your feedback</label>
+        <textarea id="feedback-text" rows="6" maxlength="1500" required placeholder="What would make Agent Porter better for you?"></textarea>
+        <div class="feedback-actions">
+          <button type="button" id="feedback-cancel" class="secondary">Cancel</button>
+          <button type="submit" id="feedback-send" class="primary">Continue on GitHub</button>
+        </div>
+      </form>
+    </dialog>
+
     <footer>
-      <p>Agent Porter · open source (Apache-2.0) · built on the Open Agentic Web MVP spec · anonymous visit counts only, no cookies.</p>
+      <p>Agent Porter · open source (Apache-2.0) · built on the Open Agentic Web MVP spec · anonymous visit counts only, no cookies · <a href="https://github.com/affafghani98/Agent-porter/issues" id="footer-feedback">Feedback</a></p>
     </footer>
 
     <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
