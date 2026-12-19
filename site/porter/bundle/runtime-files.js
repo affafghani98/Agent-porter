@@ -29,6 +29,7 @@ export const RUNTIME_FILES = [
   "openrouter-connect.js",
   "otari-connect.js",
   "provider-error.js",
+  "provider-http-error.js",
   "remote.js",
   "runner.js",
   "sandbox-worker.js",
