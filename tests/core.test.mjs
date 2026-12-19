@@ -77,3 +77,16 @@ test("bundle: a converted site has the page, runtime, headers and public files",
   assert.match(files.get("_headers"), /\/research_crew\.network\.json\n {2}Access-Control-Allow-Origin: \*/);
   assert.doesNotMatch(files.get("index.html"), /<script>/, "no inline script, for a strict CSP");
 });
+
+test("grounding: a network with only agent calls is warned about Stage 1, a mapped tool clears it", async () => {
+  const bare = Porter.convert(await exampleFiles("crewai-support-crew"));
+  assert.equal(bare.ok, true, "the warning does not stop the download");
+  const warning = bare.report.entries.find((entry) => entry.code === "no-grounded-tool");
+  assert.equal(warning?.level, "warning");
+  assert.match(warning.message, /N10 network\.grounded/);
+  assert.match(warning.fix, /--map name=https:\/\/your-server\/mcp/);
+  assert.equal(warning.agent ?? null, null, "a network-wide warning leaves each agent's score alone");
+  const mapped = Porter.convert(await exampleFiles("crewai-support-crew"), { toolMap: { ticket_lookup: "https://tools.example.com/mcp" } });
+  assert.equal(mapped.report.entries.some((entry) => entry.code === "no-grounded-tool"), false);
+  assert.deepEqual(mapped.portability.agents.map((agent) => agent.name), bare.portability.agents.map((agent) => agent.name));
+});

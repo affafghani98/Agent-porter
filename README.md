@@ -165,6 +165,10 @@ because many samples exist to show Python tools and callbacks, which Porter repo
 - ADK Agent Config is the only declarative ADK format. Agents written in Python, and
   LangGraph, AutoGen or OpenAI Agents SDK code, are not supported yet.
 - Converted sites register no site actions; they are agent networks other sites can call.
+  A project whose tools are not mapped to MCP servers converts to agents that call only
+  each other. Spec section 6 asks for a grounded capability, so the challenge's Stage 1
+  check fails such a site (N10, P3). The report warns about it (`no-grounded-tool`) with
+  the fix: map a tool with `--map`, or add a site action to the downloaded site.
 
 ## License
 

@@ -155,6 +155,7 @@ export class Porter {
     for (const name of network.unreachableAgents()) {
       report.warning("unreachable-agent", `Agent ${name} is not called by any other agent, so it never runs.`);
     }
+    Porter.reportGrounding(network, report);
     const networkJson = NetworkEmitter.emit(network, options.model);
     const hocon = HoconWriter.write(networkJson, [
       `Agent network ${network.name}, converted by Agent Porter from ${Adapter.label}.`,
@@ -208,6 +209,20 @@ export class Porter {
         }
       }
     }
+  }
+
+  /**
+   * Warn when no agent can reach anything but other agents. The network still runs, but
+   * spec section 6 asks for a grounded capability and the challenge's Stage 1 check fails
+   * a site without one, so a visitor must not find that out only after publishing.
+   */
+  static reportGrounding(network, report) {
+    if ([...network.agents.values()].some((agent) => agent.external.length)) {
+      return;
+    }
+    report.warning("no-grounded-tool",
+      "No agent can call a tool, only other agents. The network runs, but a site needs at least one grounded capability (an MCP server or a site action, spec section 6): the Open Agentic Web Challenge's Stage 1 check fails it without one (N10 network.grounded, P3 page.grounded).",
+      { fix: "Map a tool to an MCP server that allows browser calls (on the page under 'Map Python tools to MCP servers', or --map name=https://your-server/mcp) and convert again, or add a site action to the downloaded site as upstream's skills/agentify-website/references/site_actions.md shows." });
   }
 
   /** Say which source models were replaced by the default model. */
