@@ -6,6 +6,16 @@ import { RemoteNetwork } from "./porter/check/remote-network.js";
 import { GitHubSource } from "./porter/github-source.js";
 import { ConversionOptions, InputFile, NetworkChecker, Porter } from "./porter/index.js";
 
+/**
+ * The partner site network_inspector asks, after the visitor agrees on the runtime's card.
+ * Its link comes from here so the assistant never has to make one up.
+ */
+export const SECURITY_PARTNER = Object.freeze({
+  name: "Agent Customs",
+  page: "https://montbaga.github.io/agent-customs/",
+  networkUrl: "https://montbaga.github.io/agent-customs/agent_customs",
+});
+
 /** The converter's state and operations, without any DOM. */
 export class PorterPage {
   static MAX_FILES = 60;
@@ -210,10 +220,6 @@ export class PorterPage {
   }
 
   /**
-   * Load a live network by URL and check it. Only the page's own button calls this: the
-   * visitor typed the address, so contacting that site is their choice.
-   */
-  /**
    * Export a network to a framework project: the pasted text, or the last successful
    * conversion when the text is empty. The result is kept for exportZip().
    */
@@ -273,6 +279,10 @@ export class PorterPage {
     return new Map([...this.result.files].filter(([path]) => path.endsWith(".json")));
   }
 
+  /**
+   * Load a live network by URL and check it. Only the page's own button calls this: the
+   * visitor typed the address, so contacting that site is their choice.
+   */
   async checkNetworkUrl(url) {
     try {
       const loaded = await RemoteNetwork.load(url);

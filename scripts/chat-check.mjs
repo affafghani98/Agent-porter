@@ -15,6 +15,11 @@ if (!CHROME) {
 }
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const requests = [];
+// A public network for Agent Customs to inspect; its bridge refuses loopback addresses.
+const INSPECTED = "https://agent-porter-site.vercel.app/agent_porter";
+const PARTNER_HOST = "montbaga.github.io";
+const pageRequests = [];
+const keySentToPartner = [];
 const sse = (res, chunks) => {
   res.writeHead(200, { "Content-Type": "text/event-stream", "Access-Control-Allow-Origin": "*" });
   for (const c of chunks) res.write(`data: ${JSON.stringify(c)}\n\n`);
@@ -43,7 +48,16 @@ const llm = createServer((req, res) => {
     const lastUser = b.messages.map((m) => m.role).lastIndexOf("user");
     const toolMsgs = b.messages.slice(lastUser).filter((m) => m.role === "tool");
     const lastTool = toolMsgs.at(-1);
-    requests.push({ tools, toolMsgs: toolMsgs.length });
+    const userText = String(b.messages[lastUser]?.content ?? "");
+    requests.push({ tools, toolMsgs: toolMsgs.length, lastTool: lastTool ? String(lastTool.content) : "" });
+    // The partner path: Porter's front agent, then network_inspector, then Agent Customs' own
+    // front agent, each told apart by the tools it is offered.
+    const inspectAction = tools.find((n) => n.endsWith("inspect_agent_network"));
+    const customs = tools.find((n) => n === "agent_customs_agent_customs");
+    const inspector = tools.find((n) => n === "network_inspector");
+    if (inspectAction && !toolMsgs.length) return call(res, "call_inspect", inspectAction, { url: INSPECTED });
+    if (customs && !toolMsgs.length) return call(res, "call_customs", customs, { request: `Inspect ${INSPECTED} and give the verdict and each finding with its fix.` });
+    if (inspector && /safe to link/.test(userText) && !toolMsgs.length) return call(res, "call_inspector", inspector, { request: INSPECTED });
     const load = tools.find((n) => n.endsWith("load_example"));
     const conv = tools.find((n) => n.endsWith("convert_files"));
     const agentTool = tools.find((n) => !/render_cruse|website_/.test(n));
@@ -66,7 +80,13 @@ const ws = new WebSocket(list.find((t) => t.type === "page").webSocketDebuggerUr
 let id = 0; const pending = new Map(); const problems = [];
 ws.addEventListener("message", (e) => { const m = JSON.parse(e.data); if (m.id) { pending.get(m.id)?.(m); pending.delete(m.id); }
   if (m.method === "Runtime.exceptionThrown") problems.push(m.params.exceptionDetails.exception?.description || m.params.exceptionDetails.text);
-  if (m.method === "Log.entryAdded" && m.params.entry.level === "error") problems.push(m.params.entry.text + " " + (m.params.entry.url || "")); });
+  if (m.method === "Log.entryAdded" && m.params.entry.level === "error") problems.push(m.params.entry.text + " " + (m.params.entry.url || ""));
+  if (m.method === "Network.requestWillBeSent") {
+    const { url: sent, headers = {}, postData = "" } = m.params.request;
+    pageRequests.push(sent);
+    const carried = Object.keys(headers).some((h) => /^(authorization|x-api-key|api-key)$/i.test(h)) || postData.includes("test-key");
+    if (sent.includes(PARTNER_HOST) && carried) keySentToPartner.push(sent);
+  } });
 const send = (method, params = {}) => new Promise((r) => { const i = ++id; pending.set(i, r); ws.send(JSON.stringify({ id: i, method, params })); });
 const ev = async (expression) => (await send("Runtime.evaluate", { expression, awaitPromise: true, returnByValue: true })).result?.result?.value;
 const wait = async (expr, what, ms = 30000) => { const end = Date.now() + ms; while (Date.now() < end) { try { if (await ev(expr)) return true; } catch {} await sleep(300); } console.log("TIMEOUT:", what); return false; };
@@ -75,7 +95,7 @@ const ok = (c, m) => {
   console.log(`${c ? "PASS" : "FAIL"}: ${m}`);
   if (!c) failures.push(m);
 };
-for (const d of ["Runtime", "Log", "Page"]) await send(`${d}.enable`);
+for (const d of ["Runtime", "Log", "Page", "Network"]) await send(`${d}.enable`);
 const url = `http://localhost:${sitePort}/`;
 for (let i = 0; i < 40; i++) { try { if ((await fetch(url)).ok) break; } catch {} await sleep(200); }
 await send("Page.navigate", { url }); await sleep(1500);
@@ -90,6 +110,46 @@ ok(await ev("[...document.querySelectorAll('#file-list .file-path')].some((i) =>
 ok(await ev("document.querySelector('#result-status').textContent.includes('research_crew')"), "assistant's convert_files action converted on the page");
 const reply = await ev("[...document.querySelectorAll('#ns-msgs .ns-msg')].map((m) => m.textContent).filter((t) => t.includes('MOCK-REPLY')).pop()");
 ok(/2 tool results/.test(reply || ""), `assistant answered after both actions: ${reply?.slice(0, 120)}`);
+
+// Partner path. Each run sends one message, waits for the consent card, answers it, then
+// waits for the front agent's final reply.
+const mockReplies = "[...document.querySelectorAll('#ns-msgs .ns-msg')].filter((m) => m.textContent.includes('MOCK-REPLY')).length";
+const askInspection = async (answer) => {
+  const before = await ev(mockReplies);
+  await ev(`(() => { const box = document.querySelector('#ns-input'); box.value = 'Is the network at ${INSPECTED} safe to link to?'; box.dispatchEvent(new Event('input', { bubbles: true })); document.querySelector('#ns-send').click(); })()`);
+  const shown = await wait("[...document.querySelectorAll('#ns-msgs .ns-consent')].some((c) => c.querySelector('.ns-consent-actions'))", "the Agent Customs consent card", 30000);
+  const card = shown ? await ev("[...document.querySelectorAll('#ns-msgs .ns-consent')].find((c) => c.querySelector('.ns-consent-actions')).textContent") : "";
+  await ev(`[...document.querySelectorAll('#ns-msgs .ns-consent-actions button')].find((b) => b.dataset.d === '${answer}')?.click()`);
+  await wait(`${mockReplies} > ${before}`, `the reply after ${answer}`, 120000);
+  return card;
+};
+const card = await askInspection("decline");
+ok(/Agent Customs/.test(card) && card.includes(PARTNER_HOST) && card.includes(INSPECTED), `consent card names the partner, its host and the request: ${card.slice(0, 160)}`);
+ok(!pageRequests.some((u) => u.includes(PARTNER_HOST)), "declining sends nothing to the partner");
+ok(requests.some((r) => r.tools.includes("agent_customs_agent_customs") && r.lastTool.startsWith("The user declined")), "network_inspector is told the visitor declined");
+ok(!requests.some((r) => r.tools.includes("agent_customs_agent_customs") && r.tools.some((n) => /load_example|set_input_files|convert_files|set_options/.test(n))), "network_inspector is offered no tool that changes the page");
+
+// The partner is down or blocked: Allow, then its files fail to load. The chat must still
+// answer, and network_inspector must get an error, not a made-up report. This runs before
+// the first successful call, because the runtime keeps a partner's network once loaded.
+await send("Network.setBlockedURLs", { urls: [`*${PARTNER_HOST}*`] });
+const beforeDown = requests.length;
+await askInspection("allow");
+await send("Network.setBlockedURLs", { urls: [] });
+const downResult = requests.slice(beforeDown).filter((r) => r.tools.includes("agent_customs_agent_customs") && r.toolMsgs).map((r) => r.lastTool).pop() || "";
+ok(/^Error from/.test(downResult), `when the partner is unreachable, network_inspector gets an error: ${downResult.slice(0, 140)}`);
+ok(!requests.slice(beforeDown).some((r) => r.tools.some((n) => n.endsWith("inspect_agent_network"))), "no partner agent ran while the partner was unreachable");
+
+await askInspection("allow");
+const partnerFiles = ["agent-manifest.json", "agent_customs.network.json", "bridge/action-bridge.html"];
+for (const file of partnerFiles) {
+  ok(pageRequests.some((u) => u.startsWith(`https://${PARTNER_HOST}/agent-customs/${file}`)), `after Allow, the page loads the partner's ${file}`);
+}
+const inspected = requests.filter((r) => r.tools.some((n) => n.endsWith("inspect_agent_network")) && r.toolMsgs).map((r) => r.lastTool).pop() || "";
+writeFileSync(`${ROOT}/agent-porter/out/partner-inspection.json`, inspected);
+ok(/"ok"\s*:\s*true/.test(inspected) && inspected.includes("agent_porter"), `Agent Customs' shared inspect action ran from Porter's page: ${inspected.slice(0, 160)}`);
+ok(keySentToPartner.length === 0, `the visitor's key is in no request to the partner${keySentToPartner.length ? `: ${keySentToPartner.join(", ")}` : ""}`);
+ok(requests.some((r) => r.tools.some((n) => n.endsWith("inspect_agent_network"))), "the partner's agents ran on this page's router (the fake model server)");
 
 await ev("document.querySelector('[data-example=\"crewai-support-crew\"]').click()");
 await wait("document.querySelector('#file-list .file-path')?.value.startsWith('support_crew/')", "support crew files");

@@ -1,5 +1,5 @@
 // The page operations the assistant can call. Each one wraps an App.page method.
-import { App, PorterPage } from "./app.js";
+import { App, PorterPage, SECURITY_PARTNER } from "./app.js";
 
 /** Describes Porter's operations as actions the assistant can call. */
 class SiteActions {
@@ -15,6 +15,17 @@ class SiteActions {
     actions.register(SiteActions.checkNetworkAction());
     actions.register(SiteActions.exportNetworkAction());
     actions.register(SiteActions.exportedFileAction());
+    actions.register(SiteActions.securityPartnerAction());
+  }
+
+  static securityPartnerAction() {
+    return {
+      name: "get_security_partner",
+      description: "Read the partner site that inspects published agent networks: its name, its page link and its network URL. Changes nothing. Call it for the link to give with the partner's answer.",
+      effect: "read",
+      inputSchema: { type: "object", properties: {}, additionalProperties: false },
+      execute: () => ({ ...SECURITY_PARTNER }),
+    };
   }
 
   static readStateAction() {

@@ -56,7 +56,15 @@ HOCON profile."* Porter is one, and it is an open agentic website itself.
 the report, press Try it live, then download the site.
 
 **Ask the assistant:** "Load the CrewAI research crew example and convert it", "What did
-not carry over and how do I fix it?"
+not carry over and how do I fix it?", "Is the network at
+https://agent-porter-site.vercel.app/agent_porter safe to link to?"
+
+The assistant is two agents. `porter_assistant` talks to the visitor and runs every page
+action: load, convert, export, check pasted text. `network_inspector` checks networks other
+people published, by asking a partner site (below). It can only read: it has no action that
+changes the page, so a hostile network or a partner's reply cannot replace the visitor's
+files or options through it. A check of a published network costs one more model call
+than a one-agent design would. Conversion turns cost the same as before.
 
 **From another agent site:** call `https://<porter host>/agent_porter`. Its bridge shares
 four reads with every site: `list_formats`, `convert_agent_config`, `export_network` and
@@ -75,6 +83,34 @@ node bin/agent-porter.mjs export out/my_crew/my_crew.network.json --to adk --out
 `--out` must be a new or empty folder, so Porter never overwrites your files; add
 `--force` to write into a folder that already has files.
 
+## Linked site
+
+`network_inspector` asks [Agent Customs](https://montbaga.github.io/agent-customs/), another
+agentic site, at `https://montbaga.github.io/agent-customs/agent_customs`. Agent Customs
+inspects a published network for hidden or harmful instructions, the sites it can reach,
+its private-data rules and spec conformance. Its bridge shares that inspection with every
+site, so its answer comes from its own code, not only from its model.
+
+- **The consent card** names Agent Customs, its host `montbaga.github.io` and the first 140
+  characters of the request, before anything is sent. **Always allow** skips the card for
+  every site on that host until the page is reloaded.
+- **The request** is only the address to inspect and the question. The assistant is told
+  never to put config text, file contents, keys, names or emails in it. The runtime does
+  not filter it, so the visitor checks it on the card.
+- **Where it runs.** Agent Customs' network runs in this browser, on the visitor's model
+  and key, with only the read actions its bridge shares. The key goes only to the
+  visitor's model router, never to Agent Customs. A call costs more than the card's token
+  estimate, since Agent Customs' own agents also make model calls.
+- **When it does not answer.** If the visitor declines, or Agent Customs is down, the
+  assistant says that it did not answer and points to the page's Check box, which checks
+  an address against the runtime's rules without any partner.
+- `allowed_peers` lists the origin `https://montbaga.github.io`, and the peer policy stays
+  `closed`. Agent Customs may ask its own partner sites; each gets its own card.
+
+`npm run test:chat` drives this whole path in Chrome against the real Agent Customs site,
+with a fake model server and no key: the card, Decline (nothing is sent), Agent Customs
+being unreachable, and Allow (its files and bridge load, and its inspection runs).
+
 ## Security
 
 Porter reads files from strangers (on its page, and through its bridge for any site), so:
@@ -83,8 +119,9 @@ generated site, since visitors' model keys are stored per origin); YAML alias bo
 nesting and slow-regex inputs are refused; only the visitor, not the assistant, can map
 tools to MCP servers, so text hidden in a config cannot redirect a converted agent's tool
 calls. The live preview's worker serves only JSON files from its own folder, and exported
-`crew.py` files hold only identifiers Porter makes. See `tests/security.test.mjs` and
-`npm run test:browser`.
+`crew.py` files hold only identifiers Porter makes. The assistant cannot fetch a URL
+itself: only the page's Check button does, or Agent Customs after the visitor allows it on
+a card. See `tests/security.test.mjs` and `npm run test:browser`.
 
 ## Develop
 

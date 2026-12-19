@@ -4,7 +4,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
-import { PorterPage } from "../site/app.js";
+import { PorterPage, SECURITY_PARTNER } from "../site/app.js";
 import { registerActions as registerSiteActions } from "../site/site-actions.js";
 import { registerActions as registerBridgeActions } from "../site/bridge/bridge-actions.js";
 import { SITE, exampleFiles } from "./helpers.mjs";
@@ -82,4 +82,34 @@ test("page: every id in the HTML is unique, so each control is found by its own 
     const repeated = ids.filter((id, i) => ids.indexOf(id) !== i);
     assert.deepEqual(repeated, [], `${name} repeats ids`);
   }
+});
+
+test("network: only the read-only network_inspector asks the partner site", async () => {
+  const read = async (name) => JSON.parse(await readFile(fileURLToPath(new URL(name, SITE)), "utf8"));
+  const network = await read("agent_porter.network.json");
+  const manifest = await read("agent-manifest.json");
+  const actions = { ...collect(registerBridgeActions), ...collect(registerSiteActions) };
+  const agents = network.tools.filter((tool) => tool.instructions);
+  assert.deepEqual(agents.map((agent) => agent.name), ["porter_assistant", "network_inspector"]);
+  const [front, inspector] = agents;
+  const partners = (agent) => agent.tools.filter((tool) => /^https?:\/\//.test(tool));
+  assert.ok(front.tools.includes("network_inspector"));
+  assert.deepEqual(partners(front), [], "a partner's reply never reaches the agent that can change the page");
+  assert.deepEqual(partners(inspector), [SECURITY_PARTNER.networkUrl]);
+  for (const tool of inspector.tools.filter((name) => name.startsWith("website_"))) {
+    assert.equal(actions[tool.slice("website_".length)]?.effect, "read", `${tool} must only read`);
+  }
+  assert.deepEqual(manifest.allowed_peers, [new URL(SECURITY_PARTNER.networkUrl).origin]);
+  assert.equal(manifest.peer_policy.mode, "closed");
+  assert.equal(network.link_labels[SECURITY_PARTNER.networkUrl], SECURITY_PARTNER.name);
+  assert.match(inspector.instructions, /\{partner_rules\}/);
+  assert.match(network.commondefs.replacement_strings.partner_rules, /give its link from website_get_security_partner\./);
+});
+
+test("actions: get_security_partner gives the same link as the page", async () => {
+  const answer = await collect(registerSiteActions).get_security_partner.execute({});
+  assert.deepEqual(answer, { ...SECURITY_PARTNER });
+  assert.equal(new URL(answer.page).origin, new URL(answer.networkUrl).origin);
+  const html = await readFile(fileURLToPath(new URL("index.html", SITE)), "utf8");
+  assert.ok(html.includes(`href="${SECURITY_PARTNER.page}"`), "the page links to the partner the assistant names");
 });

@@ -16,6 +16,7 @@
         "What did not carry over in the last conversion, and how do I fix it?",
         "Which formats can you convert?",
         "Export the last conversion as a Google ADK project.",
+        "Is the network at https://agent-porter-site.vercel.app/agent_porter safe to link to?",
         "Can you host my converted site for me?"
       ]
     }
@@ -25,11 +26,13 @@
     "mock": false,
     "byok_router": "https://api.otari.ai/api/v1"
   },
-  "allowed_peers": [],
+  "allowed_peers": [
+    "https://montbaga.github.io"
+  ],
   "peer_policy": {
     "mode": "closed",
     "deny_origins": [],
-    "note": "Local agents and page-local actions only."
+    "note": "Calls Agent Customs (https://montbaga.github.io/agent-customs/agent_customs), the partner site in allowed_peers, only after the visitor agrees on a consent card. Otherwise local agents and page actions only."
   },
   "agent_mcp": {
     "protocol": "nsdeploy-agent-mcp/v1",
@@ -84,7 +87,8 @@
       "export_network",
       "get_exported_file",
       "list_formats",
-      "convert_agent_config"
+      "convert_agent_config",
+      "get_security_partner"
     ]
   }
 }
