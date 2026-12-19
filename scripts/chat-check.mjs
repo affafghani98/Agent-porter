@@ -8,6 +8,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 const ROOT = fileURLToPath(new URL("../..", import.meta.url));
+const REPO = fileURLToPath(new URL("..", import.meta.url)).replace(/[\\/]$/, "");
 const CHROME = ["C:/Program Files/Google/Chrome/Application/chrome.exe", "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe", "/usr/bin/google-chrome", "/usr/bin/chromium"].find((path) => existsSync(path));
 if (!CHROME) {
   console.log("SKIP: no Chrome or Edge found.");
@@ -71,9 +72,9 @@ const llm = createServer((req, res) => {
 await new Promise((r) => llm.once("listening", r));
 const llmUrl = `http://127.0.0.1:${llm.address().port}/v1`;
 
-mkdirSync(`${ROOT}/agent-porter/out`, { recursive: true });
+mkdirSync(`${REPO}/out`, { recursive: true });
 const sitePort = 8400 + Math.floor(Math.random() * 300);
-const site = spawn(process.execPath, [`${ROOT}/agentic-web/skills/agentify-website/scripts/serve_site.mjs`, `${ROOT}/agent-porter/site`, "--port", String(sitePort)], { stdio: "ignore" });
+const site = spawn(process.execPath, [`${ROOT}/agentic-web/skills/agentify-website/scripts/serve_site.mjs`, `${REPO}/site`, "--port", String(sitePort)], { stdio: "ignore" });
 const chrome = spawn(CHROME, ["--headless=new", "--remote-debugging-port=9335", `--user-data-dir=${mkdtempSync(join(tmpdir(), "chat-"))}`, "--window-size=1280,1800", "about:blank"], { stdio: "ignore" });
 let list; for (let i = 0; i < 60; i++) { try { list = await (await fetch("http://127.0.0.1:9335/json/list")).json(); if (list.length) break; } catch {} await sleep(200); }
 const ws = new WebSocket(list.find((t) => t.type === "page").webSocketDebuggerUrl); await new Promise((r) => ws.addEventListener("open", r));
@@ -146,7 +147,7 @@ for (const file of partnerFiles) {
   ok(pageRequests.some((u) => u.startsWith(`https://${PARTNER_HOST}/agent-customs/${file}`)), `after Allow, the page loads the partner's ${file}`);
 }
 const inspected = requests.filter((r) => r.tools.some((n) => n.endsWith("inspect_agent_network")) && r.toolMsgs).map((r) => r.lastTool).pop() || "";
-writeFileSync(`${ROOT}/agent-porter/out/partner-inspection.json`, inspected);
+writeFileSync(`${REPO}/out/partner-inspection.json`, inspected);
 ok(/"ok"\s*:\s*true/.test(inspected) && inspected.includes("agent_porter"), `Agent Customs' shared inspect action ran from Porter's page: ${inspected.slice(0, 160)}`);
 ok(keySentToPartner.length === 0, `the visitor's key is in no request to the partner${keySentToPartner.length ? `: ${keySentToPartner.join(", ")}` : ""}`);
 ok(requests.some((r) => r.tools.some((n) => n.endsWith("inspect_agent_network"))), "the partner's agents ran on this page's router (the fake model server)");
@@ -164,7 +165,7 @@ const preply = await ev("[...document.querySelector('#preview-frame').contentDoc
 ok(/1 tool results/.test(preply || ""), `converted coordinator called a sub-agent and answered: ${preply?.slice(0, 120)}`);
 ok(requests.some((r) => r.tools.includes("triager") || r.tools.some((n) => n.includes("triager"))), "the coordinator was offered its crew agents as tools");
 const shot = await send("Page.captureScreenshot", { format: "png" });
-writeFileSync(`${ROOT}/agent-porter/out/screenshot-chat.png`, Buffer.from(shot.result.data, "base64"));
+writeFileSync(`${REPO}/out/screenshot-chat.png`, Buffer.from(shot.result.data, "base64"));
 console.log("model requests:", requests.length, "| tools seen:", [...new Set(requests.flatMap((r) => r.tools))].join(", "));
 const errors = problems.filter((p) => !/favicon/.test(p));
 ok(errors.length === 0, `no console errors${errors.length ? `: ${errors.join("; ")}` : ""}`);

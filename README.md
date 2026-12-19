@@ -125,10 +125,14 @@ a card. See `tests/security.test.mjs` and `npm run test:browser`.
 
 ## Develop
 
-Needs a clone of https://github.com/cognizant-ai-labs/agentic-web next to this folder
-(`../agentic-web`) for the runtime and upstream's build tools.
+The build scripts use the runtime and build tools from upstream agentic-web, so clone both
+repos side by side:
 
 ```shell
+git clone https://github.com/cognizant-ai-labs/agentic-web
+git clone https://github.com/affafghani98/Agent-porter
+cd Agent-porter
+
 npm install && npm run vendor   # copy the runtime and the yaml parser into site/
 npm run build:network           # build Porter's own network and bridge files
 npm run check:network
