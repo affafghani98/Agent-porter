@@ -7,6 +7,34 @@
     <meta name="color-scheme" content="light dark">
     <title>Agent Porter: bring your ADK and CrewAI agents to the open agentic web</title>
     <meta name="description" content="Convert Google ADK and CrewAI agent configs into an Open Agentic Web agent network and a ready-to-host agentic website, try them live, and export them back. All in your browser.">
+    <link rel="canonical" href="https://agent-porter-site.vercel.app/">
+    <meta property="og:type" content="website">
+    <meta property="og:site_name" content="Agent Porter">
+    <meta property="og:url" content="https://agent-porter-site.vercel.app/">
+    <meta property="og:title" content="Agent Porter: bring your ADK and CrewAI agents to the open agentic web">
+    <meta property="og:description" content="Convert Google ADK and CrewAI agents into an agentic website, try them live and export them back. Free, open source, runs in your browser.">
+    <meta property="og:image" content="https://agent-porter-site.vercel.app/og-image.png">
+    <meta property="og:image:width" content="1200">
+    <meta property="og:image:height" content="630">
+    <meta property="og:image:alt" content="Agent Porter: your ADK and CrewAI agents, running on the open web">
+    <meta name="twitter:card" content="summary_large_image">
+    <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@type": "SoftwareApplication",
+      "name": "Agent Porter",
+      "url": "https://agent-porter-site.vercel.app/",
+      "description": "Converts Google ADK and CrewAI agent configs into an Open Agentic Web agent network and a ready-to-host agentic website, with a portability score, a live preview and export back to ADK or CrewAI. Runs in the browser.",
+      "applicationCategory": "DeveloperApplication",
+      "operatingSystem": "Any (web browser)",
+      "isAccessibleForFree": true,
+      "license": "https://www.apache.org/licenses/LICENSE-2.0",
+      "codeRepository": "https://github.com/affafghani98/Agent-porter",
+      "sameAs": ["https://github.com/affafghani98/Agent-porter"],
+      "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
+      "keywords": "Google ADK, CrewAI, AI agents, multi-agent, agent converter, MCP, Open Agentic Web"
+    }
+    </script>
     <link rel="icon" href="favicon.svg" type="image/svg+xml">
     <link rel="stylesheet" href="vendor/agentify/assistant.css">
     <link rel="stylesheet" href="styles.css">
@@ -313,6 +341,14 @@
 
         <h3 id="faq" class="faq-heading">Common questions</h3>
         <details class="faq">
+          <summary>What is Agent Porter?</summary>
+          <p>A free, open-source converter for AI agents. It turns agents built with Google ADK or CrewAI into an Open Agentic Web agent network and a website you can host anywhere, where people use them in their browser and other agent sites can call them. It can also export any network back to ADK or CrewAI.</p>
+        </details>
+        <details class="faq">
+          <summary>Are my files uploaded anywhere?</summary>
+          <p>No. Converting, checking, exporting and the live preview all run in your browser. Chat messages go only to the AI provider you pick with your own key, and the security check asks the partner site only after you allow it.</p>
+        </details>
+        <details class="faq">
           <summary>What happens to my Sequential, Parallel or Loop workflow?</summary>
           <p>The browser runtime has no workflow engine, so Porter adds a coordinator agent whose instructions list the same steps in the same order, and passes each step's answer to the next. A model now runs the steps, so try it live on the model you plan to use.</p>
         </details>
@@ -388,7 +424,7 @@
     </dialog>
 
     <footer>
-      <p>Agent Porter · open source (Apache-2.0) · built on the Open Agentic Web MVP spec · anonymous visit counts only, no cookies · <button type="button" id="footer-feedback" class="link-button">Feedback</button></p>
+      <p>Agent Porter · <a href="https://github.com/affafghani98/Agent-porter" rel="noopener">open source on GitHub</a> (Apache-2.0) · built on the Open Agentic Web MVP spec · anonymous visit counts only, no cookies · <button type="button" id="footer-feedback" class="link-button">Feedback</button></p>
     </footer>
 
     <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>

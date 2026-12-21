@@ -72,9 +72,16 @@ test("Porter's page writes text, never markup, and loads nothing from other orig
     assert.doesNotMatch(code, /\.innerHTML|\.outerHTML|insertAdjacentHTML|document\.write|\beval\(|new Function/, name);
   }
   const page = await readFile(fileURLToPath(new URL("index.html", SITE)), "utf8");
-  assert.doesNotMatch(page, /<script(?![^>]*\bsrc=)/, "no inline scripts");
+  // The one inline block allowed is search-engine data, which browsers never run.
+  assert.doesNotMatch(page, /<script(?![^>]*\bsrc=)(?![^>]*\btype="application\/ld\+json")/, "no inline scripts");
+  for (const block of page.match(/<script type="application\/ld\+json">[\s\S]*?<\/script>/g) || []) {
+    JSON.parse(block.replace(/^<script[^>]*>|<\/script>$/g, ""));
+  }
   assert.doesNotMatch(page, /<script[^>]*\bsrc="(https?:)?\/\//, "no third-party scripts");
-  assert.doesNotMatch(page, /<link[^>]*\bhref="(https?:)?\/\//, "no third-party styles or fonts");
+  for (const link of page.match(/<link [^>]*>/g) || []) {
+    if (/\brel="canonical"/.test(link)) continue;
+    assert.doesNotMatch(link, /\bhref="(https?:)?\/\//, "no third-party styles or fonts");
+  }
   assert.doesNotMatch(page, /\son[a-z]+="/i, "no inline event handlers");
   for (const link of page.match(/<a [^>]*target="_blank"[^>]*>/g) || []) {
     assert.match(link, /rel="noopener noreferrer"/, "new-tab links cannot control this page");

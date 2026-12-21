@@ -1,0 +1,16 @@
+# Agent Porter
+
+> Free, open-source converter that brings AI agents built with Google ADK or CrewAI to the Open Agentic Web. It turns their config files into an agent network and a ready-to-host agentic website, scores how much came across, runs them live in the browser, and exports any network back to ADK or CrewAI.
+
+- Runs entirely in the browser; files are never uploaded.
+- Inputs: Google ADK Agent Config YAML, CrewAI agents.yaml + tasks.yaml (and JSONC).
+- Outputs: agent-manifest.json, a .network.json and .hocon network, and a static site to host anywhere.
+- Portability score per agent, with a report line and fix for every part that did not convert (for example Python tools, which can be hosted as MCP servers).
+- Other agent sites can call Porter's own network to list formats, convert, export and check.
+- License: Apache-2.0.
+
+## Links
+
+- [Website](https://agent-porter-site.vercel.app/): the converter, live preview and assistant
+- [Source code and README](https://github.com/affafghani98/Agent-porter): setup, CLI usage and design
+- [Agent manifest](https://agent-porter-site.vercel.app/agent-manifest.json): machine-readable description of Porter's agents

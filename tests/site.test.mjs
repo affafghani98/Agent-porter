@@ -113,3 +113,31 @@ test("actions: get_security_partner gives the same link as the page", async () =
   const html = await readFile(fileURLToPath(new URL("index.html", SITE)), "utf8");
   assert.ok(html.includes(`href="${SECURITY_PARTNER.page}"`), "the page links to the partner the assistant names");
 });
+
+test("hosting: pages refuse other sites' frames, the bridge stays frameable, the worker keeps its own CSP", async () => {
+  const config = JSON.parse(await readFile(fileURLToPath(new URL("vercel.json", SITE)), "utf8"));
+  const rulesFor = (path) => config.headers.filter((rule) => new RegExp(`^${rule.source.replace(/\(\.\*\)/g, ".*")}$`).test(path));
+  const value = (path, key) => rulesFor(path).flatMap((rule) => rule.headers).filter((h) => h.key === key).map((h) => h.value);
+  for (const page of ["/", "/index.html", "/preview/index.html"]) {
+    assert.deepEqual(value(page, "Content-Security-Policy"), ["frame-ancestors 'self'"], page);
+    assert.deepEqual(value(page, "X-Frame-Options"), ["SAMEORIGIN"], page);
+  }
+  assert.deepEqual(value("/bridge/action-bridge.html", "Content-Security-Policy"), []);
+  assert.deepEqual(value("/bridge/action-bridge.html", "X-Frame-Options"), []);
+  assert.equal(value("/runtime/sandbox-worker.js", "Content-Security-Policy").length, 1);
+  assert.match(value("/runtime/sandbox-worker.js", "Content-Security-Policy")[0], /default-src 'none'/);
+  assert.match(value("/", "Permissions-Policy")[0], /camera=\(\), microphone=\(\)/);
+});
+
+test("search: robots.txt allows crawling and names the sitemap, which lists the home page", async () => {
+  const read = (name) => readFile(fileURLToPath(new URL(name, SITE)), "utf8");
+  const robots = await read("robots.txt");
+  assert.doesNotMatch(robots, /Disallow:\s*\/\s*$/m);
+  const sitemapUrl = robots.match(/^Sitemap: (\S+)$/m)[1];
+  assert.equal(new URL(sitemapUrl).pathname, "/sitemap.xml");
+  assert.match(await read("sitemap.xml"), /<loc>https:\/\/agent-porter-site\.vercel\.app\/<\/loc>/);
+  const html = await read("index.html");
+  const ld = JSON.parse(html.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/)[1]);
+  assert.equal(ld["@type"], "SoftwareApplication");
+  assert.match(html, /<meta property="og:image" content="https:\/\/agent-porter-site\.vercel\.app\/og-image\.png">/);
+});
