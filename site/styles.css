@@ -305,6 +305,7 @@ kbd { font-size: .78rem; padding: 1px 6px; border: 1px solid var(--line); border
   border-radius: 12px;
   padding: 14px;
 }
+#agent-app code { background: #dfe5ef; color: #111827; }
 #agent-app input, #agent-app select, #agent-app textarea { background: #ffffff; color: #111827; border-color: #d5dbe5; }
 #assistant-status { color: var(--muted); font-size: .92rem; }
 .assistant-note { color: var(--muted); font-size: .92rem; }

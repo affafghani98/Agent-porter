@@ -66,7 +66,7 @@ const llm = createServer((req, res) => {
     if (conv && lastTool?.tool_call_id === "call_load") return call(res, "call_convert", conv, {});
     if (agentTool && !toolMsgs.length) return call(res, "call_agent", agentTool, { request: "Triage: my thermostat is broken." });
     const seen = lastTool ? String(lastTool.content).slice(0, 60).replace(/\s+/g, " ") : "";
-    say(res, `MOCK-REPLY (${toolMsgs.length} tool results) ${seen}`);
+    say(res, `MOCK-REPLY (${toolMsgs.length} tool results) ${seen}\n\nNetwork: \`mock_network\``);
   });
 }).listen(0);
 await new Promise((r) => llm.once("listening", r));
@@ -111,6 +111,22 @@ ok(await ev("[...document.querySelectorAll('#file-list .file-path')].some((i) =>
 ok(await ev("document.querySelector('#result-status').textContent.includes('research_crew')"), "assistant's convert_files action converted on the page");
 const reply = await ev("[...document.querySelectorAll('#ns-msgs .ns-msg')].map((m) => m.textContent).filter((t) => t.includes('MOCK-REPLY')).pop()");
 ok(/2 tool results/.test(reply || ""), `assistant answered after both actions: ${reply?.slice(0, 120)}`);
+
+// The chat stays light in dark mode, so the page's dark theme must not reach inside it.
+await send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: "dark" }] });
+const contrast = await ev(`(() => {
+  const code = [...document.querySelectorAll('#ns-msgs .ns-msg code')].find((c) => c.textContent === 'mock_network');
+  if (!code) return 0;
+  const luminance = (color) => {
+    const [r, g, b] = color.match(/[\\d.]+/g).slice(0, 3).map((v) => { const c = v / 255; return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; });
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  };
+  const style = getComputedStyle(code);
+  const [dark, light] = [luminance(style.color), luminance(style.backgroundColor)].sort((a, b) => a - b);
+  return (light + 0.05) / (dark + 0.05);
+})()`);
+ok(contrast >= 4.5, `code in a chat reply is readable in dark mode (contrast ${contrast?.toFixed(1)})`);
+await send("Emulation.setEmulatedMedia", { features: [] });
 
 // Partner path. Each run sends one message, waits for the consent card, answers it, then
 // waits for the front agent's final reply.
