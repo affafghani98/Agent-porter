@@ -56,8 +56,8 @@ HOCON profile."* Porter is one, and it is an open agentic website itself.
 the report, press Try it live, then download the site.
 
 **Ask the assistant:** "Load the CrewAI research crew example and convert it", "What did
-not carry over and how do I fix it?", "Is the network at
-https://agent-porter-site.vercel.app/agent_porter safe to link to?"
+not carry over and how do I fix it?", "Can you check if a
+network I found is safe to link to?"
 
 The assistant is two agents. `porter_assistant` talks to the visitor and runs every page
 action: load, convert, export, check pasted text. `network_inspector` checks networks other
